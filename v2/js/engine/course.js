@@ -232,7 +232,7 @@ export function shapeJudge(raw, rivals, areas = []) {
   });
   const it = (id) => items.find((x) => x.id === id);
   const cands = order.filter((id) => id !== 'BASE');
-  // 순서는 판정이 읽고 매긴 것을 따른다. 비켜나는 것은 대표가 정한 기준에 걸린 안뿐이다 — 방향의 높이인가, 더프롬만 낼 수 있는가, 브리프 전체를 보는가.
+  // 순서는 판정이 읽고 매긴 것을 따른다. 비켜나는 것은 지홍이 정한 기준에 걸린 안뿐이다 — 방향의 높이인가, 더프롬만 낼 수 있는가, 브리프 전체를 보는가.
   // 통제할 수 없는 구간(control)은 탈락 이유가 아니라 경고로 남긴다
   const meets = (id, n) => { const x = it(id); return [x.level === '방향', x.own === '고유', x.brief === '전체'].slice(0, n).every(Boolean); };
   const winner = [3, 2, 1].map((n) => cands.find((id) => meets(id, n))).find(Boolean) || cands[0];

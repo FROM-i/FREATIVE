@@ -17,7 +17,7 @@ const css = (await readFile(path.join(root, 'css/brain.css'), 'utf8')).replace(/
 const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const html = (await readFile(path.join(root, 'index.html'), 'utf8'))
   .replace('<link rel="stylesheet" href="css/brain.css">', () => `<style>\n${css}</style>`)
-  .replace('<script type="module" src="js/app.js"></script>', () => `<script>\n${js.replace(/<\/script/gi, '<\\/script')}</script>`)
+  .replace('<script type="module" src="js/cloud/boot.js"></script>', () => `<script>\n${js.replace(/<\/script/gi, '<\\/script')}</script>`)
   .replace('<head>', `<head>\n<!-- THE FROM BRAIN ${version} · 자동 생성(scripts/build-single.mjs) — 직접 고치지 않는다 -->`);
 await mkdir(path.dirname(out), { recursive: true });
 await writeFile(out, html);
