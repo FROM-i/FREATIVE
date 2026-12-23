@@ -20,7 +20,9 @@ import { createClaudePage } from './providers/claude-page.js';
 import { createAnthropic, ANTHROPIC_DEFAULTS } from './providers/anthropic.js';
 import { TIERS } from '../knowledge/orchestration.js';
 import { CLOUD, cloudOn } from './cloud/config.js';
-import { createCloud, ROLES, canUse, isAdmin } from './cloud/supabase.js';
+import { createCloud, ROLES, isAdmin } from './cloud/supabase.js';
+import { h, field } from './cloud/dom.js';
+import { enter, closePass } from './cloud/login.js';
 import { SAMPLE, SAMPLE_ID } from '../knowledge/sample-project.js';
 import { FAMILIES, LENSES, DEFAULTS, IDENTITY } from '../knowledge/nodes.js';
 
@@ -38,18 +40,6 @@ const STANCE = { keep: '지킬 관성', change: '바꿀 해석', limit: '넘지 
 const STAGE = { weave: '전체 판단 종합 · 통합안 작성 중', strategy: '전략 한 장 작성 중', courseScope: '과제 영역 도출 중', courseLens: '노드별 분석 포인트 도출 중', courseRel: '분석 포인트 간 뒷받침 · 상충 관계 검토 중', courseContext: '전체를 읽고 맥락 정하는 중', cohere: '전체 포인트 종합 검증 중', courseBase: '기본 방향 도출 중', course: '방향안 문안 작성 중', courseJudge: '방향안 검증 중', layers: '영역별 전략 · 전술 구체화 중', plan: '기획 프레임 정리 중', creative: '디자인 프레임 정리 중', baseline: '기본안 도출 중', reframe: '문제 재정의 중', cross: '상충안 결합 검토 중', screen: '기본안과 대조 중', duel: '점수 없이 1:1 비교 평가 중', forge: '채택안 반론 검증 · 보완 중', verdict: '더프롬 판정 중', route: '사조 선정 중', link: '연결 판단 중', propagate: '판단 그룹화 중', direct: '디렉션 정리 중' };
 
 /** DOM 만들기 — 글자는 언제나 텍스트 노드로 들어간다 */
-function h(tag, attrs, ...kids) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) {
-    if (v == null || v === false) continue;
-    if (k === 'class') el.className = v;
-    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (k in el && !['list', 'role', 'for'].includes(k)) el[k] = v;
-    else el.setAttribute(k, v === true ? '' : v);
-  }
-  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
-  return el;
-}
 
 // ---------- 패널 컴포넌트 ----------
 const TIPS = {
@@ -558,7 +548,6 @@ function renderPanel() {
 }
 const rerender = () => { S.keepScroll = true; renderPanel(); };
 
-const field = (label, input) => h('label', { class: 'field' }, h('span', null, label), input);
 function bind(obj, key, { area = false, graph = false, ...attrs } = {}) {
   return h(area ? 'textarea' : 'input', {
     ...(area ? { rows: 2 } : { type: 'text' }), value: obj[key] || '', ...attrs,
@@ -858,7 +847,7 @@ function missionTab() {
   {
     const off = (p.settings.muted || []).length; const isms = p.settings.ismCount ?? DEFAULTS.ismCount;
     out.push(h('section', { class: 'sec' }, step(6, '기본 노드', '모든 프로젝트 공통'),
-      h('p', { class: 'note' }, `아이덴티티 ${IDENTITY.length}개 · 터널 ${LENSES.filter((l) => l.family === 'tunnel').length}개는 항상 참여한다. 사조는 ${LENSES.filter((l) => l.family === 'airplane').length}개 중 과제에 맞는 ${isms}개를 자동 선정한다.${off ? ` 끈 노드 ${off}개.` : ''}`),
+      h('p', { class: 'note' }, `아이덴티티 ${IDENTITY.length}개 · 터널 ${LENSES.filter((l) => l.family === 'tunnel').length}개는 항상 참여한다. 디자인 사조는 ${LENSES.filter((l) => l.family === 'airplane' && l.domain !== 'strategy').length}개 중 ${isms}개, 전략 사조는 ${LENSES.filter((l) => l.domain === 'strategy').length}개 중 ${p.settings.schoolCount ?? DEFAULTS.schoolCount}개를 과제에 맞춰 자동 선정한다.${off ? ` 끈 노드 ${off}개.` : ''}`),
       h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: () => { S.tab = 'node'; renderPanel(); } }, '노드 탭에서 보기'))));
   }
 
@@ -871,8 +860,8 @@ function missionTab() {
     Array.from({ length: max - min + 1 }, (_, n) => h('option', { value: min + n, selected: (p.settings[key] ?? DEFAULTS[key]) === min + n }, min + n))));
   const set = [];
   set.push(h('section', { class: 'sec' }, h('h2', null, '분석 설정'),
-    h('div', { class: 'grid3' }, num('ismCount', '분석할 사조 수', 2, 6), num('insightCount', '통합 인사이트 수', 1, 5), num('signalsPerLens', '노드·이슈당 판단', 1, 3)),
-    h('p', { class: 'small' }, `전체 분석 1회에 약 ${2 * (10 + (p.settings.ismCount ?? DEFAULTS.ismCount)) + (p.settings.insightCount ?? DEFAULTS.insightCount) + 41}회 호출한다.`)
+    h('div', { class: 'grid3' }, num('ismCount', '디자인 사조 수', 2, 6), num('schoolCount', '전략 사조 수', 0, 4), num('insightCount', '통합 인사이트 수', 1, 5), num('signalsPerLens', '노드·이슈당 판단', 1, 3)),
+    h('p', { class: 'small' }, `전체 분석 1회에 약 ${2 * (10 + (p.settings.ismCount ?? DEFAULTS.ismCount) + (p.settings.schoolCount ?? DEFAULTS.schoolCount)) + (p.settings.insightCount ?? DEFAULTS.insightCount) + 41}회 호출한다.`)
     ));
   set.push(casesBoard());
 
@@ -951,7 +940,7 @@ function missionTab() {
   if (S.me) out.push(h('section', { class: 'sec' }, h('h2', null, '계정', h('small', null, ROLES[S.me.role])),
     h('div', { class: 'row' }, h('strong', { class: 'grow' }, S.me.email),
       isAdmin(S.me.role) ? h('button', { class: 'btn sm', type: 'button', id: 'btn-users', onclick: usersModal }, '사용자 관리') : null,
-      h('button', { class: 'btn sm', type: 'button', id: 'btn-logout', onclick: async () => { await S.cloud.signOut(); location.reload(); } }, '로그아웃'))));
+      h('button', { class: 'btn sm', type: 'button', id: 'btn-logout', onclick: async () => { await closePass(); await S.cloud.signOut(); location.reload(); } }, '로그아웃'))));
   return out;
 }
 
@@ -1217,7 +1206,7 @@ function nodeTab() {
         : h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: () => flip('muted') }, muted ? '다음 분석부터 다시 켠다' : '다음 분석부터 끈다'),
           ism ? h('button', { class: 'btn sm', type: 'button', onclick: () => flip('pinned') }, pinned ? '고정 풀기' : '다음 분석에 반드시 분석') : null)),
     ism ? h('section', { class: 'sec' },
-      ISM_PLAIN[l.id] ? [h('h2', null, '원리', h('small', null, '초안 · 사내 검수 전')), h('ol', { class: 'plain' }, ISM_PLAIN[l.id].principles.map((x) => h('li', null, x)))] : null,
+      ISM_PLAIN[l.id] || l.principles?.length ? [h('h2', null, l.domain === 'strategy' ? '전략 사조 · 원리' : '원리', h('small', null, '초안 · 사내 검수 전')), h('ol', { class: 'plain' }, (ISM_PLAIN[l.id]?.principles || l.principles).map((x) => h('li', null, x)))] : null,
       h('div', { class: 'folds' },
         ISM_DEPTH[l.id] ? fold(`${l.id}:depth`, '배경', '시대 조건 · 갈래 · 모순', h('dl', { class: 'kv' },
           h('dt', null, '시대 조건'), h('dd', null, ISM_DEPTH[l.id].era),
@@ -1344,64 +1333,6 @@ function copyAsMine() {
   q.owner = S.me.id; q.ownerEmail = S.me.email; S.projects[q.id] = q; switchProject(q.id, 'mission'); toast('내 프로젝트로 복사했다.');
 }
 
-/** 로그인 화면 — 로그인 · 가입 · 승인 대기. 쓸 수 있게 되면 닫힌다 */
-function enter() {
-  return new Promise((resolve) => {
-    const draft = { mode: 'login', email: '', password: '', name: '', msg: '', busy: false };
-    const close = () => { document.getElementById('gate')?.remove(); resolve(true); };
-    const check = async () => {
-      if (!S.cloud.user || !(await S.cloud.token())) { draft.mode = draft.mode === 'signup' || draft.mode === 'sent' ? draft.mode : 'login'; return paint(); }
-      try { S.me = await S.cloud.profile(); } catch (e) { draft.msg = e.message; draft.mode = 'login'; return paint(); }
-      if (!S.me) { draft.msg = '프로필을 찾을 수 없습니다. 관리자에게 알려 주세요.'; draft.mode = 'login'; return paint(); }
-      if (!canUse(S.me.role)) { draft.mode = 'pending'; return paint(); }
-      close();
-    };
-    const submit = async (e) => {
-      e.preventDefault(); if (draft.busy) return;
-      const email = draft.email.trim().toLowerCase();
-      if (!email.endsWith(`@${CLOUD.domain}`)) { draft.msg = `회사 메일(@${CLOUD.domain})만 쓸 수 있습니다.`; return paint(); }
-      if (draft.password.length < 8) { draft.msg = '비밀번호는 8자 이상으로 정해 주세요.'; return paint(); }
-      draft.busy = true; draft.msg = ''; paint();
-      try {
-        if (draft.mode === 'signup') { const r = await S.cloud.signUp(email, draft.password, draft.name); draft.busy = false; if (!r.confirmed) { draft.mode = 'sent'; return paint(); } }
-        else await S.cloud.signIn(email, draft.password);
-        draft.busy = false; await check();
-      } catch (err) { draft.busy = false; draft.msg = err.message; paint(); }
-    };
-    const input = (key, attrs) => h('input', { value: draft[key], ...attrs, oninput: (e) => { draft[key] = e.target.value; } });
-    function paint() {
-      const m = draft.mode;
-      const box = m === 'pending' ? [
-        h('h1', null, '승인을 기다리는 중입니다'),
-        h('p', { class: 'note' }, `${S.me.email} 로 가입했습니다. 관리자가 승인하면 쓸 수 있습니다. 승인을 요청할 때 본인 메일 주소를 관리자에게 직접 알려 주세요.`),
-        h('div', { class: 'row' }, h('button', { class: 'btn go', type: 'button', onclick: check }, '다시 확인'), h('button', { class: 'btn', type: 'button', onclick: async () => { await S.cloud.signOut(); S.me = null; draft.mode = 'login'; paint(); } }, '로그아웃')),
-      ] : m === 'sent' ? [
-        h('h1', null, '확인 메일을 보냈습니다'),
-        h('p', { class: 'note' }, `${draft.email} 로 온 메일의 링크를 누른 뒤 로그인해 주세요. 로그인하면 관리자 승인을 기다립니다.`),
-        h('div', { class: 'row' }, h('button', { class: 'btn go', type: 'button', onclick: () => { draft.mode = 'login'; draft.msg = ''; paint(); } }, '로그인으로')),
-      ] : [
-        h('h1', null, m === 'signup' ? '가입' : '로그인'),
-        h('p', { class: 'note' }, m === 'signup' ? `회사 메일(@${CLOUD.domain})로 가입합니다. 관리자가 승인하면 쓸 수 있습니다.` : 'THE FROM BRAIN은 승인된 사용자만 씁니다.'),
-        h('form', { class: 'gate-form', onsubmit: submit },
-          m === 'signup' ? field('이름', input('name', { type: 'text', id: 'gate-name', autocomplete: 'name', required: true })) : null,
-          field('회사 메일', input('email', { type: 'email', id: 'gate-email', autocomplete: 'username', placeholder: `이름@${CLOUD.domain}`, required: true })),
-          field('비밀번호', input('password', { type: 'password', id: 'gate-password', autocomplete: m === 'signup' ? 'new-password' : 'current-password', required: true })),
-          draft.msg ? h('p', { class: 'gate-msg', role: 'alert' }, draft.msg) : null,
-          h('div', { class: 'row' }, h('button', { class: 'btn go', type: 'submit', disabled: draft.busy }, draft.busy ? '확인하는 중' : m === 'signup' ? '가입하기' : '로그인'),
-            h('button', { class: 'btn', type: 'button', onclick: () => { draft.mode = m === 'signup' ? 'login' : 'signup'; draft.msg = ''; paint(); } }, m === 'signup' ? '이미 가입했다' : '처음이라 가입한다'))),
-      ];
-      const gate = document.getElementById('gate') || document.body.appendChild(h('div', { id: 'gate', class: 'gate' }));
-      gate.replaceChildren(h('div', { class: 'gate-box' }, h('p', { class: 'gate-brand' }, 'THE FROM BRAIN'), box));
-    }
-    // 확인 메일의 링크를 누르고 돌아왔으면 그대로 로그인한다
-    const hash = location.hash;
-    if (/access_token=|error_description=/.test(hash)) {
-      history.replaceState(null, '', location.pathname + location.search);
-      S.cloud.adoptHash(hash).catch((e) => { draft.msg = e.message; }).finally(check);
-    } else check();
-  });
-}
-
 /** RFP · 팩트북으로 프로젝트를 채우는 방법 — 스킬 받기와 쓰는 순서 */
 const SKILL_BASE = /^https?:/.test(location.protocol) ? 'skill/' : 'https://thefrombrain.vercel.app/skill/';
 function skillGuideModal() {
@@ -1468,7 +1399,7 @@ async function init() {
   S.config.anthropic = { ...ANTHROPIC_DEFAULTS, ...(S.config.anthropic || {}), models: { ...ANTHROPIC_DEFAULTS.models, ...(S.config.anthropic?.models || {}) } };
   if (cloudOn()) {
     S.cloud = createCloud(CLOUD);
-    await enter();
+    S.me = await enter(S.cloud);
     // 서버의 프로젝트는 이름만 먼저 받고, 열 때 내용을 받는다. 이 브라우저에 있던 것은 예시만 남긴다
     S.projects = Object.fromEntries(Object.entries(S.projects).filter(([, p]) => p.example));
     try { for (const row of await S.cloud.listProjects()) S.projects[row.id] = { id: row.id, title: row.title, owner: row.owner, ownerEmail: row.owner_email, _stub: true }; } catch (e) { toast(`프로젝트 목록을 받지 못했다 — ${e.message}`, true); }
