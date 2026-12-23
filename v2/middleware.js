@@ -5,5 +5,5 @@ export default async function middleware(request) {
   if (isOpen(new URL(request.url).pathname)) return undefined;
   const secret = gateSecret();
   if (await valid(passFrom(request.headers.get('cookie')), secret)) return undefined;
-  return new Response('로그인이 필요합니다.', { status: 401, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Brain-Gate': secret ? 'closed' : 'no-key' } });
+  return new Response(secret ? '로그인이 필요합니다.' : '서버에 출입증 키가 없습니다. 관리자에게 알려 주세요.', { status: 401, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Brain-Gate': secret ? 'closed' : 'no-key' } });
 }
