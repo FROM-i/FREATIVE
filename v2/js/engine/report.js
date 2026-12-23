@@ -23,6 +23,7 @@ export function reportMarkdown(project) {
       const d = st.direction; const v3 = st.v >= 3; const area = (id) => (st.areas || []).find((a) => a.id === id)?.name || id;
       L.push('## 전략 한 장', '', '### 1. 방향', '', `**${d.name}** — ${d.line}`, '', `기준: ${d.standard}`, '');
       if (d.lenses?.length) L.push(`근거 노드: ${d.lenses.map(lensName).join(' · ')}`, d.spine ? `푼 충돌: ${lensName(d.spine.a)} ↔ ${lensName(d.spine.b)}${d.how ? ` — ${d.how}` : ''}` : d.proposal && d.how ? `도출 논리: ${d.how}` : '', d.swap ? `차별성 근거: ${d.swap}` : '', '');
+      if (st.context) L.push(`맥락: ${st.context.thread}`, '', `인사이트: ${st.context.insight}`, '', ...(st.context.premise ? [`다시 묻는 전제: ${st.context.premise}`, ''] : []));
       if (d.covers?.length) L.push(...d.covers.map((c) => `- ${area(c.area)}: ${c.line}`), '');
       L.push(d.from || d.to ? `지금 ${d.from} → 바뀌는 것 ${d.to}` : '', d.keeps ? `강화 요소: ${d.keeps}` : '', d.drops.length ? `제외 범위: ${d.drops.join(' / ')}` : '', '');
       if (st.rivals?.length) {
@@ -31,6 +32,7 @@ export function reportMarkdown(project) {
         if (st.judge.why) L.push('', `선정 사유: ${st.judge.why}`);
         L.push('');
       }
+      if (st.stand?.length) L.push('받지 않은 검토 의견:', '', ...st.stand.map((x) => `- ${x.point} — ${x.why}`), '');
       if (!st.check.ok) L.push(`> 확인 필요: ${st.check.problems.join(' / ')}`, '');
       const hi = run.course;
       if (hi?.signals?.length && st.v >= 6) { const n = st.net || {}; const reads = hi.signals.filter((x) => x.type === '해석').sort((a, b) => b.act - a.act);

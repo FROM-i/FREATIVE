@@ -35,7 +35,7 @@ const clip = (s, n) => (String(s || '').length > n ? `${String(s).slice(0, n)}�
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TYPE = { cause: '원인', condition: '조건', reinforce: '강화', tension: '충돌' };
 const STANCE = { keep: '지킬 관성', change: '바꿀 해석', limit: '넘지 않을 경계', open: '비어 있는 자리' };
-const STAGE = { weave: '전체 판단 종합 · 통합안 작성 중', strategy: '전략 한 장 작성 중', courseScope: '과제 영역 도출 중', courseLens: '노드별 분석 포인트 도출 중', courseRel: '분석 포인트 간 뒷받침 · 상충 관계 검토 중', cohere: '전체 포인트 종합 검증 중', courseBase: '기본 방향 도출 중', course: '방향안 문안 작성 중', courseJudge: '방향안 검증 중', layers: '영역별 전략 · 전술 구체화 중', plan: '기획 프레임 정리 중', creative: '디자인 프레임 정리 중', baseline: '기본안 도출 중', reframe: '문제 재정의 중', cross: '상충안 결합 검토 중', screen: '기본안과 대조 중', duel: '점수 없이 1:1 비교 평가 중', forge: '채택안 반론 검증 · 보완 중', verdict: '더프롬 판정 중', route: '사조 선정 중', link: '연결 판단 중', propagate: '판단 그룹화 중', direct: '디렉션 정리 중' };
+const STAGE = { weave: '전체 판단 종합 · 통합안 작성 중', strategy: '전략 한 장 작성 중', courseScope: '과제 영역 도출 중', courseLens: '노드별 분석 포인트 도출 중', courseRel: '분석 포인트 간 뒷받침 · 상충 관계 검토 중', courseContext: '전체를 읽고 맥락 정하는 중', cohere: '전체 포인트 종합 검증 중', courseBase: '기본 방향 도출 중', course: '방향안 문안 작성 중', courseJudge: '방향안 검증 중', layers: '영역별 전략 · 전술 구체화 중', plan: '기획 프레임 정리 중', creative: '디자인 프레임 정리 중', baseline: '기본안 도출 중', reframe: '문제 재정의 중', cross: '상충안 결합 검토 중', screen: '기본안과 대조 중', duel: '점수 없이 1:1 비교 평가 중', forge: '채택안 반론 검증 · 보완 중', verdict: '더프롬 판정 중', route: '사조 선정 중', link: '연결 판단 중', propagate: '판단 그룹화 중', direct: '디렉션 정리 중' };
 
 /** DOM 만들기 — 글자는 언제나 텍스트 노드로 들어간다 */
 function h(tag, attrs, ...kids) {
@@ -414,6 +414,8 @@ function courseBoard(run, st) {
         d.keeps ? h('p', { class: 'kv' }, h('b', null, '강화 요소'), d.keeps) : null,
         d.drops.length ? h('p', { class: 'kv' }, h('b', null, '제외 범위'), d.drops.join(' · ')) : null,
         h('div', { class: 'evs' }, d.facts.map(fchip), h('span', { class: 'cnt' }, `${v6 ? '근거' : '판단'} ${d.signals.length}`))),
+      st.context ? h('section', null, h('p', { class: 'kv' }, h('b', null, '맥락'), st.context.thread), h('p', { class: 'kv' }, h('b', null, '인사이트'), st.context.insight), st.context.premise ? h('p', { class: 'kv' }, h('b', null, '다시 묻는 전제'), st.context.premise) : null, ...st.context.revive.map((x) => h('p', { class: 'kv' }, h('b', null, `다시 살린 분석 포인트 ${x.id}`), x.why))) : null,
+      ...(st.stand || []).map((x) => h('p', { class: 'kv' }, h('b', null, '받지 않은 검토 의견'), `${x.point} — ${x.why}`)),
       st.check.ok ? null : h('div', { class: 'banner warn' }, h('strong', null, '확인 필요 — '), st.check.problems.join(' / ')),
       st.rivals?.length ? h('section', { class: 'rivals' }, h('h2', null, v6 ? `방향안 ${st.rivals.length}개와 기본 방향` : `경쟁 방향안 ${st.rivals.length}개와 기본 방향`, h('small', null, v6 ? '검증 결과 순 · 누르면 해당 안의 근거 노드가 표시된다' : '판정 순서 · 누르면 그 후보의 근거가 켜진다')),
         h('ul', null, st.judge.order.map(rival)),

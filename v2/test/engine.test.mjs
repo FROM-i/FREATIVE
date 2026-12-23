@@ -32,7 +32,7 @@ test('사고 패스 — 발화 · 연결 · 수렴 · 통합이 한 번에 돈�
   const run = await think(p, createMock(), { onEvent: (e) => events.push(e.type === 'stage' ? e.stage : e.type) });
   const lenses = IDENTITY.length + TUNNEL.length + p.settings.ismCount;
   assert.equal(run.calls, 1 + 1 + 1 + lenses + 1 + p.settings.insightCount + run.arena.calls + 1 + 1 + 1 + (run.creative ? 2 : 0) + run.heading.calls + (run.strategy?.attempts || 0), '호출 수 = 기본안 1 + 문제 다시 정의 1 + 사조 고르기 1 + 방향 + 노드 수 + 연결 1 + 묶음 통합 + 경쟁 + 더프롬 판정 1 + 디렉션 1 + 내려 쓰기');
-  assert.equal(run.heading.calls, 1 + lenses + 2 + 1 + 1 + 1, '방향 = 영역 1 + 노드 수(조각) + 관계 2 + 기본 방향 1 + 표현 1 + 시험 1');
+  assert.equal(run.heading.calls, 1 + lenses + 2 + 1 + 1 + 1 + 1, '방향 = 영역 1 + 노드 수(조각) + 관계 2 + 맥락 1 + 기본 방향 1 + 표현 1 + 시험 1');
   assert.deepEqual(events.filter((e) => ['route', 'courseLens', 'courseJudge', 'heading', 'activate', 'integrate', 'layers', 'done'].includes(e)), ['route', 'courseLens', 'courseJudge', 'heading', 'activate', 'integrate', 'layers', 'done'], '방향을 먼저 정하고 이슈를 본 뒤 내려 쓴다');
   assert.equal(new Set(run.signals.map((s) => s.lens)).size, lenses, '모든 노드가 발화했다');
   assert.deepEqual(events.filter((e) => ['route', 'activate', 'link', 'propagate', 'integrate', 'direct', 'done'].includes(e)), ['route', 'activate', 'link', 'propagate', 'integrate', 'direct', 'done']);
@@ -908,7 +908,7 @@ test('방향 — 모든 과제가 같은 길을 간다: 모든 노드가 과제 
   const run = await think(p, { name: 'mock', json: async (a) => { kinds.push(a.task.kind); (said[a.task.kind] ||= []).push(a.user); return mock.json(a); } });
   const lenses = activeLenses(p, run.picks);
   const tail = kinds.filter((k) => k.startsWith('course') || k === 'layers' || k === 'strategy');
-  assert.deepEqual(tail, ['courseScope', ...lenses.map(() => 'courseLens'), 'courseRel', 'courseRel', 'courseBase', 'course', 'courseJudge', 'layers'], '인사이트에서 올려 쓰는 단계는 없다');
+  assert.deepEqual(tail, ['courseScope', ...lenses.map(() => 'courseLens'), 'courseRel', 'courseRel', 'courseContext', 'courseBase', 'course', 'courseJudge', 'layers'], '인사이트에서 올려 쓰는 단계는 없다');
   assert.ok(kinds.indexOf('courseJudge') < kinds.indexOf('activate') && kinds.lastIndexOf('verdict') < kinds.indexOf('layers'), '방향 → 이슈 높이의 분석 → 내려 쓰기');
   assert.ok(run.strategy.v === 6 && run.strategy.areasAuto && run.strategy.areas.length === 3 && !run.strategy.reusedHigh);
   // 방향을 정하는 호출은 이슈를 참고로만 받고, 방향이 정해진 뒤의 호출은 모두 같은 방향을 받는다
@@ -939,7 +939,7 @@ test('방향 — 모든 과제가 같은 길을 간다: 모든 노드가 과제 
   p.areas = AREAS; p.run = run; let only = [];
   const provider = { json: async (a) => { only.push(a.task.kind); return mock.json(a); } };
   let st = await strategizeOnly(p, provider);
-  assert.deepEqual(only, [...lenses.map(() => 'courseLens'), 'courseRel', 'courseRel', 'courseBase', 'course', 'courseJudge', 'layers']);
+  assert.deepEqual(only, [...lenses.map(() => 'courseLens'), 'courseRel', 'courseRel', 'courseContext', 'courseBase', 'course', 'courseJudge', 'layers']);
   // 나눌 것이 없는 과제는 영역 하나로 간다 — 같은 길이다
   const solo = await chart({ project: { ...p, areas: [] }, run: { ...run, strategy: null, course: null, heading: null }, call: async (a) => (a.task.kind === 'courseScope' ? { areas: [] } : (await mock.json(a)).json) });
   assert.deepEqual([solo.areas.map((a) => a.name), solo.pillars.length, solo.direction.covers.length], [['과제 전체'], 1, 1]);
@@ -983,9 +983,9 @@ test('방향 — 모든 과제가 같은 길을 간다: 모든 노드가 과제 
   const rp = courseRelPrompt(p, high, areas, lensName); const rp2 = courseRelPrompt(p, high, areas, lensName, true);
   for (const re of [/결론을 내거나 좋은 조각을 고르는 일이 아니다/, /서로 다른 노드의 조각끼리만/, /말이 비슷하다는 이유만으로 잇지 않는다/, /goalConflicts/]) assert.match(rp.system, re);
   assert.ok(rp.user.includes(high[0].id) && rp.user.indexOf(high[0].id) < rp.user.indexOf(high[high.length - 1].id) && rp2.user.indexOf(high[0].id) > rp2.user.indexOf(high[high.length - 1].id), '두 번째는 순서를 뒤집어 준다');
-  // 표현 — 결론을 새로 정하지 않는다. 연합마다 방향 하나, 비즈니스 이슈 문장으로 정제한다. 이슈 높이의 판단은 주지 않는다
+  // 표현 — 연합을 맥락 위에서 소화한다. 연합마다 방향 하나, 비즈니스 이슈 문장으로 정제한다. 이슈 높이의 판단은 주지 않는다
   const cp = coursePrompt(p, run, props, st.base, lensName, need, areas, high);
-  for (const re of [/결론을 새로 정하지 않는다/, /연합마다 방향 하나/, /하나로 합치려고 서로 닮게 쓰지 않는다/, /비즈니스 이슈 문장으로 다시 정제/, /약속할 수 있는 것만 기준으로 삼는다/, /대상 낱말 검사/]) assert.match(cp.system, re);
+  for (const re of [/연합을 맥락 위에서 소화한다/, /연합마다 방향 하나/, /하나로 합치려고 서로 닮게 쓰지 않는다/, /비즈니스 이슈 문장으로 다시 정제/, /약속할 수 있는 것만 기준으로 삼는다/, /대상 낱말 검사/]) assert.match(cp.system, re);
   assert.match(cp.user, /제안 D1 — 해석/); assert.ok(cp.user.includes(`[${props[0].readings[0]}]`));
   assert.ok(!cp.user.includes(`[${run.signals[0].id}]`), '방향을 쓰는 호출에는 이슈 높이의 판단을 주지 않는다 — 판단이 몰린 영역으로 끌려가지 않게');
   assert.match(cp.system, new RegExp(`\`name\` ${COURSE_CAPS.name}자`));
@@ -1038,7 +1038,7 @@ test('방향 — 모든 과제가 같은 길을 간다: 모든 노드가 과제 
   // 판정 다듬기 — 방향이고 고유하고 약속할 수 있는 후보가 먼저다. 실제 결정을 쓰지 못한 영역은 걸린 것으로 세지 않는다
   const r3 = st.rivals; const full = [{ area: 'S1', case: '결정' }, { area: 'S2', case: '결정' }, { area: 'S3', case: '결정' }];
   const j1 = shapeJudge({ order: ['D1', 'D2', 'BASE', 'D3'], items: [{ id: 'D1', level: '방향', reaches: full, own: '범용' }, { id: 'D2', level: '방향', reaches: full, own: '고유', control: '일부 불가' }, { id: 'D3', level: '방향', reaches: full, own: '고유', control: '가능', vsBase: '같음' }] }, r3, areas);
-  assert.deepEqual([j1.winner, j1.beatsBase, j1.items.map((x) => `${x.own}/${x.control}`)], ['D3', false, ['범용/가능', '고유/일부 불가', '고유/가능']]);
+  assert.deepEqual([j1.winner, j1.beatsBase, j1.items.map((x) => `${x.own}/${x.control}`)], ['D2', true, ['범용/가능', '고유/일부 불가', '고유/가능']]);
   // 브리프의 일부(이슈 하나)만 본 방향은 전체를 본 방향 뒤다
   const j3 = shapeJudge({ order: ['D1', 'D2', 'D3', 'BASE'], items: [{ id: 'D1', level: '방향', reaches: full, own: '고유', brief: '일부' }, { id: 'D2', level: '방향', reaches: full, own: '고유', brief: '전체' }, { id: 'D3', level: '방향', reaches: full }] }, r3, areas);
   assert.deepEqual([j3.winner, j3.items[0].brief], ['D2', '일부']);
@@ -1218,4 +1218,33 @@ test('서버 프록시 — 올린 자료(PDF · 이미지 · 글)만 받고, 도
     await forward({ method: 'POST', payload: { body: { model: 'claude-opus-5-5', tools: [{ type: 'web_search' }], messages: [{ role: 'user', content: [{ type: 'document', title: 'a.pdf', source: { type: 'base64', media_type: 'application/pdf', data: 'AAAA' } }, { type: 'document', source: { type: 'url', url: 'http://x' } }, { type: 'tool_result', content: 'x' }, { type: 'text', text: '읽는다' }] }, { role: 'user', content: '글' }, { role: 'system', content: 'x' }] } } });
   } finally { globalThis.fetch = real; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
   assert.deepEqual([sent.tools, sent.messages.length, sent.messages[0].content.map((b) => b.type), sent.messages[0].content[0].title, sent.messages[1].content], [undefined, 2, ['document', 'text'], 'a.pdf', '글']);
+});
+
+test('역할과 맥락 — 말의 무게를 가려 읽고, 맥락이 뒤 단계로 이어지고, 지적의 개수로 고르지 않는다', async () => {
+  const { chart, shapeContext, shapeJudge, cohere } = await import('../js/engine/course.js');
+  const { ROLE } = await import('../knowledge/role.js');
+  const { contextBlock } = await import('../knowledge/prompts-course.js');
+  const p = sample(); const mock = createMock(); const run = await think(p, mock); const seen = [];
+  const go = (over = {}) => chart({ project: p, fresh: true, run: { ...run, strategy: null, course: null, heading: null }, call: async (a) => { seen.push(a); const r = (await mock.json(a)).json; return over[a.task.kind] ? over[a.task.kind](r, a) : r; } });
+  const ctx = { thread: '흐름', insight: '이 과제의 진짜 이야기', premise: '전제', from: [], revive: [] };
+  const st = await go({ courseContext: () => ctx });
+  assert.equal(st.context.insight, ctx.insight);
+  for (const k of ['course', 'courseJudge', 'layers']) assert.ok(seen.find((a) => a.task.kind === k).user.includes(ctx.insight), `${k}가 맥락을 받는다`);
+  assert.ok(seen.filter((a) => a.task.kind !== 'baseline').every((a) => a.system.includes(ROLE)));
+  // 장치 이름에 걸린 안을 이유를 대고 지키면 그대로 남는다
+  const kept = await go({ course: (r, a) => ({ candidates: r.candidates.map((c) => ({ ...c, name: a.task.attempt ? '카드 결제 습관을 다시 읽는 안' : '첫 안 카드' })), stand: a.task.attempt ? [{ point: '장치 이름', why: '카드 회사의 과제다' }] : [] }) });
+  assert.equal(kept.direction.name, '카드 결제 습관을 다시 읽는 안'); assert.equal(kept.stand[0].why, '카드 회사의 과제다');
+  // 맥락 호출이 실패해도 이어 가고, 경고가 남는다
+  const none = await go({ courseContext: () => { throw new Error('끊김'); } });
+  assert.ok(none.direction && none.context === null && none.check.problems.some((x) => x.includes('맥락을 읽지 못했다')));
+  assert.equal(contextBlock(null), '');
+  // 살린 조각은 올라가고, 켜져 있던 조각과 목표를 깨는 조각은 살리지 않는다
+  const at = (id, lens) => ({ id, lens, family: 'tunnel', type: '해석', layer: '해석', scope: 'S1', scopes: ['S1'], facts: [], goals: [], claim: id });
+  const c = { signals: [at('A', 'x'), at('B', 'y'), at('X', 'z')], rel: { edges: [{ a: 'A', b: 'B', kind: 'contradict', s: 1 }], breaks: ['X'] } };
+  c.signals[0].facts = ['F1']; cohere(c); const was = c.signals[1].act;
+  c.context = shapeContext({ insight: '읽기', revive: [{ id: 'A' }, { id: 'B', why: '살린다' }, { id: 'X' }, { id: 'Z' }] }, c);
+  assert.deepEqual(c.context.revive.map((x) => x.id), ['B']); cohere(c); assert.ok(c.signals[1].act > was && c.signals[1].act > 0);
+  // 순서는 판정이 읽고 매긴 것을 따른다. 방향이 아니거나 누구나 쓸 문장만 비켜난다
+  const J = (l1, o1) => shapeJudge({ order: ['D1', 'D2', 'BASE'], items: [{ id: 'D1', level: l1, own: o1 }, { id: 'D2', level: '방향', own: '고유' }] }, [{ id: 'D1' }, { id: 'D2' }]).winner;
+  assert.equal(J('방향', '고유'), 'D1'); assert.equal(J('방향', '범용'), 'D2'); assert.equal(J('영역 전략', '고유'), 'D2');
 });

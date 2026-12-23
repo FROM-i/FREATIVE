@@ -28,6 +28,7 @@ export const KIND_TIER = {
   courseLens: 'lead', // 노드의 조각 (터널 노드만 support — 아래 tierOf)
   courseRel: 'lead',  // 조각 사이의 지지와 모순 — 수렴의 재료다. 두 번 따로 매긴다
   courseObjects: 'lead', // 영역마다의 대상 낱말 — 방향이 한 영역에 붙었는지를 낱말로 대조한다
+  courseContext: 'lead', // 맥락 — 조각 전부를 읽고 과제를 무엇으로 볼지 정한다. 뒤의 모든 단계가 여기에 선다
   courseBase: 'lead', // 기본 방향 — 견주는 기준은 가장 좋은 모델로 낸다
   course: 'lead',     // 운영 방향 후보 — 전략 과제의 맨 위 층
   courseJudge: 'lead', // 방향 판정 — 여기서 고른 방향 아래로 전부 내려 쓴다

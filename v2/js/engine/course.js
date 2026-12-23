@@ -4,6 +4,7 @@
 //     ① 구성 — 모든 노드가 과제 전체를 읽고 조각(관찰 · 제약 · 해석 · 지렛대)을 낸다. 결론이 아니다
 //     ② 관계 — 조각 사이의 지지와 모순을 두 번 따로 매겨 합친다
 //     ③ 수렴 — 조각을 한꺼번에 수렴시킨다(graph/cohere.js, AI를 부르지 않는다). 서로 받치는 해석의 연합이 제안이다. 하나로 모으지 않는다
+//     ③′ 맥락 — 조각 전부를 한자리에서 읽고 과제를 무엇으로 볼지 정한다. 계산이 끈 조각을 살릴 수 있다
 //     ④ 기본 방향 — 노드 없이 낸 방향. 견주는 기준
 //     ⑤ 표현 — 제안마다 방향 문장으로 옮긴다. 결론을 새로 정하지 않는다
 //     ⑥ 방향 판정 — 영역 · 고유 · 약속 · 브리프 시험. 순서를 매길 뿐 제안은 모두 남는다
@@ -11,7 +12,8 @@
 //   descend() 방향 아래로 내려 쓴다
 //     ⑦ 영역별 전략(영역의 조각에서) → 전술 여러 개(이슈 높이의 판단과 인사이트에서). 전술마다 나온 노드를 남긴다
 //   chart()   이미 있는 분석 위에서 head와 descend만 돈다. 이슈 높이의 분석은 다시 돌리지 않는다.
-import { courseScopePrompt, courseObjectsPrompt, courseBasePrompt, courseLensPrompt, courseRelPrompt, coursePrompt, courseJudgePrompt, layersPrompt, goalsOf, COURSE_CAPS, DEVICE_WORDS } from '../../knowledge/prompts-course.js';
+import { courseScopePrompt, courseObjectsPrompt, courseBasePrompt, courseLensPrompt, courseRelPrompt, courseContextPrompt, coursePrompt, courseJudgePrompt, layersPrompt, goalsOf, COURSE_CAPS, DEVICE_WORDS } from '../../knowledge/prompts-course.js';
+import { reviewNote } from '../../knowledge/role.js';
 import { validFacts } from '../../knowledge/facts.js';
 import { categoriesOf, categoryById } from '../../knowledge/tags.js';
 import { lensName, activeLenses, signalPrefix } from '../graph/model.js';
@@ -107,7 +109,7 @@ export const OVERLAP = 0.3;
 
 /** 수렴 — 조각과 관계로 네트워크를 짓고 한꺼번에 수렴시킨다. 사람이 고정하거나 뺀 조각(pins)이 있으면 그대로 둔 채 나머지가 다시 맞춰진다. AI를 부르지 않는다 */
 export function cohere(course, { pins = {}, count = 3, weights = {} } = {}) {
-  const atoms = course.signals; const net = buildNet(atoms, course.rel, weights);
+  const atoms = course.signals; const net = buildNet(atoms, course.rel, { ...weights, revive: arr(course.context?.revive).map((x) => x.id) });
   const clamp = new Map(Object.entries(pins).filter(([id]) => net.idx.has(id)).map(([id, v]) => [id, v > 0 ? 1 : -1]));
   const r = settle(net, clamp);
   atoms.forEach((a, i) => { a.act = +r.act[i].toFixed(3); });
@@ -146,6 +148,16 @@ export async function survey({ project, run, call, emit = () => {}, areas }) {
   cohere(run.course, { count: project.settings?.proposalCount || 3, pins: project.pins || {}, weights: project.settings?.cohere || {} });
   return run.course;
 }
+
+/** 맥락 — 없는 id를 걷는다. 켜져 있던 조각이나 목표를 깨는 조각은 살릴 목록에 넣지 않는다 */
+export function shapeContext(raw, course) {
+  const by = new Map(course.signals.map((x) => [x.id, x])); const breaks = new Set(course.rel?.breaks || []);
+  const c = { thread: cap(raw?.thread, 320), insight: cap(raw?.insight, 160), premise: cap(raw?.premise, 160), from: uniq(arr(raw?.from).map(text).filter((x) => by.has(x))),
+    revive: arr(raw?.revive).map((x) => ({ id: text(x?.id ?? x), why: cap(x?.why, 90) })).filter((x, i, a) => by.has(x.id) && !(by.get(x.id).act > 0) && !breaks.has(x.id) && a.findIndex((y) => y.id === x.id) === i) };
+  return c.insight ? c : null;
+}
+
+const stands = (raw) => arr(raw?.stand).map((x) => ({ point: cap(x?.point, 90), why: cap(x?.why, 120) })).filter((x) => x.point && x.why);
 
 export function shapeBase(raw) {
   const C = COURSE_CAPS;
@@ -220,8 +232,10 @@ export function shapeJudge(raw, rivals, areas = []) {
   });
   const it = (id) => items.find((x) => x.id === id);
   const cands = order.filter((id) => id !== 'BASE');
-  const ok4 = (id, n) => { const x = it(id); return [x.level === '방향', x.own === '고유', x.brief === '전체', x.control === '가능'].slice(0, n).every(Boolean); };
-  const winner = cands.find((id) => ok4(id, 4)) || cands.find((id) => ok4(id, 3)) || cands.find((id) => ok4(id, 2)) || cands.find((id) => ok4(id, 1)) || cands[0];
+  // 순서는 판정이 읽고 매긴 것을 따른다. 비켜나는 것은 대표가 정한 기준에 걸린 안뿐이다 — 방향의 높이인가, 더프롬만 낼 수 있는가, 브리프 전체를 보는가.
+  // 통제할 수 없는 구간(control)은 탈락 이유가 아니라 경고로 남긴다
+  const meets = (id, n) => { const x = it(id); return [x.level === '방향', x.own === '고유', x.brief === '전체'].slice(0, n).every(Boolean); };
+  const winner = [3, 2, 1].map((n) => cands.find((id) => meets(id, n))).find(Boolean) || cands[0];
   return {
     order, items, winner,
     beatsBase: order.indexOf(winner) < order.indexOf('BASE'),
@@ -308,6 +322,7 @@ export function shapeLayers(raw, project, run, direction, areas, extra = {}) {
   const lost = placed.filter((x) => x.fit === '맞지 않음' && x.said !== '맞지 않음');
   if (lost.length) problems.push(`전술로 놓지 않은 인사이트: ${lost.map((x) => x.id).join(', ')}. 맞는 영역의 전술로 놓거나 "맞지 않음"으로 적는다`);
   for (const x of placed) delete x.said;
+  st.missing = bare.length + holes.length + (phases.length < 3 ? 1 : 0);
   st.check = { ok: problems.length === 0, problems };
   return st;
 }
@@ -320,7 +335,7 @@ export function cellItems(st, p, ph) {
 }
 
 /** 이슈 높이의 단계가 받을 방향 — 프롬프트의 미션 글에 붙는다 */
-export const headingOf = (h) => (h?.direction ? { name: h.direction.name, line: h.direction.line, standard: h.direction.standard, drops: h.direction.drops, covers: h.direction.covers.map((c) => ({ ...c, name: h.areas.find((a) => a.id === c.area)?.name || c.area })) } : null);
+export const headingOf = (h) => (h?.direction ? { name: h.direction.name, line: h.direction.line, standard: h.direction.standard, drops: h.direction.drops, insight: h.context?.insight || '', covers: h.direction.covers.map((c) => ({ ...c, name: h.areas.find((a) => a.id === c.area)?.name || c.area })) } : null);
 
 /** 방향을 정한다 — 이슈를 보기 전에. 결과는 run.heading에 담는다.
  *  fresh: 방향 높이의 노드 판단이 이미 있어도 다시 받는다. 없으면 영역이 같을 때 있는 것을 쓴다. */
@@ -352,6 +367,13 @@ export async function head({ project, run, call, emit = () => {}, fresh = false 
   const reused = !fresh && run.course?.v === 6 && run.course.key === areasKey(areas) && run.course.signals?.length > 0;
   if (!reused) await survey({ project, run, call, emit, areas });
   else cohere(run.course, { count: project.settings?.proposalCount || 3, pins: project.pins || {}, weights: project.settings?.cohere || {} });   // 사람이 조각을 고정하거나 뺐으면 다시 수렴시킨다
+  // ③′ 맥락 — 계산이 가려 놓은 것을 한자리에서 읽는다. 살린 조각이 있으면 한 번 더 수렴시킨다. 실패하면 맥락 없이 간다
+  if (!reused || !run.course.context) {
+    emit('stage', { stage: 'courseContext' });
+    try { run.course.context = shapeContext(await call({ role: 'director', ...courseContextPrompt(project, run.course, areas, lensName), task: { kind: 'courseContext', project, course: run.course, areas } }), run.course); }
+    catch (e) { if (/취소/.test(e.message)) throw e; run.course.context = null; }
+    if (run.course.context?.revive.length) cohere(run.course, { count: project.settings?.proposalCount || 3, pins: project.pins || {}, weights: project.settings?.cohere || {} });
+  }
   const high = run.course.signals;
   const need = courseNeed(project, run);
   const props = run.course.proposals;
@@ -365,16 +387,17 @@ export async function head({ project, run, call, emit = () => {}, fresh = false 
   for (let attempt = 0; attempt < 2; attempt++) {
     const raw = await call({ role: 'director', ...coursePrompt(project, run, props, base, lensName, need, areas, high, note), task: { kind: 'course', project, run, props, need, areas, high, attempt } });
     const shaped = shapeRivals(raw, project, run, areas, props);
-    if (!best || shaped.rivals.length > best.rivals.length || (shaped.rivals.length === best.rivals.length && shaped.problems.length < best.problems.length)) best = shaped;
+    shaped.stand = stands(raw);
+    if (!best || shaped.rivals.length >= best.rivals.length) best = shaped;   // 의견을 읽고 다시 생각한 쪽을 쓴다. 지적의 개수로 고르지 않는다. 방향이 빠졌을 때만 앞의 것을 둔다
     if (!shaped.problems.length) break;
-    note = `앞서 쓴 후보는 조건을 채우지 못했다: ${shaped.problems.join(' / ')}. 글자 수 제한은 그대로다.`;
+    note = `앞서 쓴 후보: ${JSON.stringify(shaped.rivals.map((r) => ({ id: r.id, name: r.name, line: r.line, standard: r.standard })))}\n${reviewNote(shaped.problems)}`;
   }
   const rivals = best.rivals;
   if (!rivals.length) throw new Error('방향 후보를 쓰지 못했다');
 
   emit('stage', { stage: 'courseJudge' });
-  const judge = shapeJudge(await call({ role: 'judge', ...courseJudgePrompt(project, rivals, base, areas, lensName), task: { kind: 'courseJudge', project, rivals, base, areas } }), rivals, areas);
-  run.heading = { areas, auto, base, rivals, judge, reused, calls: (run.calls || 0) - calls0 };
+  const judge = shapeJudge(await call({ role: 'judge', ...courseJudgePrompt(project, rivals, base, areas, lensName, run.course.context), task: { kind: 'courseJudge', project, rivals, base, areas } }), rivals, areas);
+  run.heading = { areas, auto, base, rivals, judge, reused, context: run.course.context, stand: best.stand, calls: (run.calls || 0) - calls0 };
   take(run, judge.winner);
   emit('heading');
   return run.heading;
@@ -396,6 +419,7 @@ export function take(run, id) {
   if (base && !h.picked && !judge.beatsBase) warn.push('판정이 기본 방향을 더 낫게 봤다');
   if (item?.vsBase === '같음') warn.push('기본 방향과 기준이 같다고 판정받았다');
   for (const f of won.flags.filter((x) => /^장치|^미적용 영역|^아이덴티티|^한 영역의 대상|^빌린 대상/.test(x))) warn.push(f);
+  if (run.course && !run.course.context) warn.push('맥락을 읽지 못했다 — 계산이 묶은 것만으로 쓴 결과다');
   if (run.course?.readers < 2) warn.push('관계 검토가 1회만 수행됐다 — 교차 검토 없이 종합한 결과다');
   if (run.course?.net && !run.course.net.settled) warn.push('종합 검증이 안정 상태에 도달하지 못했다');
   h.warn = warn;
@@ -414,10 +438,12 @@ export async function descend({ project, run, call, emit = () => {} }) {
     const raw = await call({ role: 'director', ...layersPrompt(project, run, direction, judge, lensName, need, areas, high, note), task: { kind: 'layers', project, run, direction, areas, need, high, attempt } });
     const shaped = shapeLayers(raw, project, run, direction, areas, { areasAuto: h.auto, base: h.base, rivals: h.rivals, judge });
     shaped.attempts = attempt + 1;
-    if (!st || shaped.check.problems.length < st.check.problems.length) st = shaped;
+    shaped.stand = [...(h.stand || []), ...stands(raw)];
+    if (!st || shaped.missing <= st.missing) st = shaped;   // 빈 영역 · 빈 단계가 늘지 않았으면 다시 생각한 쪽을 쓴다
     if (shaped.check.ok) break;
-    note = `앞서 쓴 것은 조건을 채우지 못했다: ${shaped.check.problems.join(' / ')}. 모자란 것을 채워 다시 쓴다. 글자 수 제한은 그대로다.`;
+    note = `앞서 쓴 전략: ${JSON.stringify(shaped.pillars.map((p) => ({ area: p.part, name: p.name, line: p.guide, tactics: p.moves })))}\n${reviewNote(shaped.check.problems)}`;
   }
+  delete st.missing; st.context = h.context || null;
   st.v = 6; st.reusedHigh = h.reused; st.picked = !!h.picked;
   if (run.course?.net) st.net = { ...run.course.net, atoms: high.length, edges: run.course.rel.edges.length, support: run.course.rel.edges.filter((e) => e.kind === 'support').length, contradict: run.course.rel.edges.filter((e) => e.kind === 'contradict').length, agree: run.course.rel.agree, proposals: run.course.proposals.length };
   const thin = st.pillars.filter((p) => p.thin);
