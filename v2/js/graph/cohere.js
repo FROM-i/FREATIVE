@@ -8,7 +8,7 @@
 //   과제 전체를 무엇으로 볼 것인가(전체 범위의 해석)는 서로 겨루는 가설이다 — 서로 받치지 않으면 서로 누른다(새로움은 해석에서)
 //   더프롬의 기준(아이덴티티)과 이어진 지지는 더 무겁다 · 목표나 약속을 깨는 조각은 눌린다
 export const COHERE = { excite: 0.04, inhibit: 0.06, fact: 0.025, goal: 0.025, breaks: 0.09, decay: 0.05, start: 0.01, rounds: 400, eps: 1e-4,
-  identityWeight: 1.5, constraint: 0.06, structure: 0.02, rivalry: 0.06, grain: 0.05 };
+  identityWeight: 1.5, constraint: 0.06, structure: 0.02, rivalry: 0.06, grain: 0.05, lift: 0.15 };
 
 const pair = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const whole = (a) => a.type === '해석' && (a.scopes || [a.scope]).includes('ALL');
@@ -42,10 +42,12 @@ export function buildNet(atoms, rel, opts = {}) {
     if (e.kind !== 'contradict') allied.add(pair(e.a, e.b));
     W[i][j] += w; W[j][i] += w;
   }
+  const lift = new Set(opts.revive || []);   // 맥락을 읽는 단계가 살린 조각
   const breaks = new Set(rel.breaks || []); const off = new Set(opts.off || []);
   atoms.forEach((a, i) => {
     bias[i] += P.fact * Math.min(3, (a.facts || []).length) + P.goal * Math.min(3, (a.goals || []).length);
     if (breaks.has(a.id)) bias[i] -= P.breaks;
+    if (lift.has(a.id) && !breaks.has(a.id)) bias[i] += P.lift;
     if (a.type === '제약') bias[i] += P.constraint;
     if (a.layer === '구조') bias[i] += P.structure;
   });

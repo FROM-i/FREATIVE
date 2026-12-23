@@ -272,11 +272,11 @@ export async function arena({ project, run, call, emit, pool }) {
     const p = stancePrompt(project, winners.map((c) => ({ ...c, where: where(c) })));
     const raw = await call({ role: 'director', ...p, task: { kind: 'stance', project, candidates: winners } });
     const got = new Map((Array.isArray(raw?.stances) ? raw.stances : []).map((x) => [text(x.id), x]));
-    for (const c of winners) { const x = got.get(c.id); c.stance = { bet: text(x?.bet) || c.concept, device: text(x?.device), givesUp: text(x?.gives_up) }; }
+    for (const c of winners) { const x = got.get(c.id); c.stance = { aim: text(x?.aim), bet: text(x?.bet) || c.concept, device: text(x?.device), givesUp: text(x?.gives_up) }; }
   }
 
   // 공격은 한꺼번에 받고, 보완은 순위대로 하나씩 한다 — 뒤에 고치는 안이 앞 안의 장치를 가져다 쓰면 최종안이 다시 같아진다.
-  const HOW = ['고침', '대가', '받지 않음'];
+  const HOW = ['고침', '대가', '진화', '받지 않음'];
   const attacked = await pool(winners, s.concurrency, async (c) => {
     const ap = attackPrompt(project, c, run.baseline, c.stance);
     const araw = await call({ role: 'judge', ...ap, task: { kind: 'attack', project, cand: c } });
@@ -298,7 +298,7 @@ export async function arena({ project, run, call, emit, pool }) {
       .map((r) => ({ hit: text(r.hit), how: HOW.includes(text(r.how)) ? text(r.how) : '고침', note: text(r.note) })).filter((r) => r.note);
     return { id: `${c.id}r`, title: text(rraw.title) || c.title, concept: text(rraw.concept), visual: text(rraw.visual) || c.visual, gain: text(rraw.gain) || c.gain, keep: text(rraw.keep), change: text(rraw.change), verdict: text(rraw.verdict),
       pulled: uniq((Array.isArray(rraw.pulled) ? rraw.pulled : []).map((id) => text(id).replace(/^\[|\]$/g, '')).filter((id) => sig.has(id) && !mine.has(id))),
-      responses, fixed: responses.filter((r) => r.how === '고침').map((r) => ({ hit: r.hit, fix: r.note })), costs: responses.filter((r) => r.how === '대가'), refused: responses.filter((r) => r.how === '받지 않음'), open: (Array.isArray(rraw.open) ? rraw.open : []).map(text).filter(Boolean) };
+      responses, fixed: responses.filter((r) => r.how === '고침').map((r) => ({ hit: r.hit, fix: r.note })), costs: responses.filter((r) => r.how === '대가'), evolved: responses.filter((r) => r.how === '진화'), refused: responses.filter((r) => r.how === '받지 않음'), open: (Array.isArray(rraw.open) ? rraw.open : []).map(text).filter(Boolean) };
   };
   for (const { cand: c, attack } of attacked) forged.push({ cand: c, attack, revised: attack.attacks.length ? await reviseOne(c, attack) : null });
 
@@ -312,9 +312,9 @@ export async function arena({ project, run, call, emit, pool }) {
   // 기조 확인 — 고친 안이 기조를 버렸거나 다른 안과 같아졌으면, 이유를 붙여 한 번 다시 고친다.
   // 다시 고쳐도 같으면 고치기 전으로 되돌린다(고치기 전에는 서로 달랐다). 되돌린 안은 공격이 고쳐지지 않은 채 남는다.
   let reverted = 0; let redone = 0;
-  const KEPT = ['지킴', '약해짐', '버림'];
+  const KEPT = ['지킴', '진화', '약해짐', '버림'];
   for (let pass = 0; pass < 2 && forged.some((f) => f.adopted); pass++) {
-    const items = forged.map((f) => ({ id: f.cand.id, stance: { 거는_것: f.cand.stance.bet, 핵심_장치: f.cand.stance.device }, before: f.cand, after: f.adopted ? f.revised : f.cand }));
+    const items = forged.map((f) => ({ id: f.cand.id, stance: { ...(f.cand.stance.aim ? { 끝내_이루려는_것: f.cand.stance.aim } : {}), 거는_것: f.cand.stance.bet, 핵심_장치: f.cand.stance.device }, before: f.cand, after: f.adopted ? f.revised : f.cand }));
     const p = holdPrompt(project, items);
     const raw = await call({ role: 'judge', ...p, task: { kind: 'hold', project, items, pass } });
     const bad = new Map();
@@ -330,7 +330,7 @@ export async function arena({ project, run, call, emit, pool }) {
     }
     if (!bad.size) break;
     for (const [f, why] of bad) {
-      const again = pass === 0 ? await reviseOne(f.cand, f.attack, `앞서 고친 안은 받아들이지 않았다: ${why}. 기조와 핵심 장치로 돌아가서, 다른 최종안이 쓰지 않는 방법으로 다시 고친다.`) : null;
+      const again = pass === 0 ? await reviseOne(f.cand, f.attack, `앞서 고친 안은 받아들이지 않았다: ${why}. 이루려는 것으로 돌아가서, 다른 최종안이 쓰지 않는 방법으로 다시 고친다.`) : null;
       if (again) { f.revised = again; f.redone = true; redone++; f.rematch = `${why} → 다시 고쳤다`; }
       else { f.adopted = false; f.reverted = true; reverted++; f.rematch = `${why} → 고치기 전 안을 남겼다`; }
     }
@@ -355,7 +355,7 @@ export async function arena({ project, run, call, emit, pool }) {
       without: { nearest: c.screen?.nearest || src?.without?.nearest || '', baseline: src?.without?.baseline || '', difference: c.screen?.why || src?.without?.difference || '' },
       open: [...(f.adopted ? f.revised.open : []), ...(src?.open || [])],
       check: { ok: true, problems: [], used, byFamily, families: Object.keys(byFamily).filter((k) => byFamily[k]), lenses: [...new Set(used.map((id) => sig.get(id).lens))], foreign: 0 },
-      origin: c.origin, wins: c.wins ?? null, seat: c.seat, family: c.group || c.screen?.family || '', reach: c.screen?.success || '', contested: !!c.contested, attacks: f.attack.attacks, bold: f.attack.keep, fixed: f.adopted ? f.revised.fixed : [], revised: f.adopted, reverted: !!f.reverted, redone: !!f.redone, rematch: f.rematch, stance: c.stance, kept: f.kept || '', keptWhy: f.keptWhy || '', costs: f.adopted ? f.revised.costs : [], refused: f.adopted ? f.revised.refused : [],
+      origin: c.origin, wins: c.wins ?? null, seat: c.seat, family: c.group || c.screen?.family || '', reach: c.screen?.success || '', contested: !!c.contested, attacks: f.attack.attacks, bold: f.attack.keep, fixed: f.adopted ? f.revised.fixed : [], revised: f.adopted, reverted: !!f.reverted, redone: !!f.redone, rematch: f.rematch, stance: c.stance, kept: f.kept || '', keptWhy: f.keptWhy || '', evolved: f.adopted ? f.revised.evolved : [], costs: f.adopted ? f.revised.costs : [], refused: f.adopted ? f.revised.refused : [],
     };
   });
 

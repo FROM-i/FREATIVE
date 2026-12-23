@@ -44,7 +44,7 @@ export function viewpointBlock(precedents = SEED_PRECEDENTS, weights = WEIGHTS) 
 기준과 무게 (무거운 순)
 ${order.map((id) => `- ${lens(id).name} (${Math.round(w[id] * 100)}%) — ${lens(id).criteria}`).join('\n')}
 ${cases.length ? `
-판정 사례 — 더프롬에서 실제로 내린 판정이다. 같은 이유에 걸리는 안은 같은 판정을 받는다.
+판정 사례 — 더프롬에서 실제로 내린 판정이다. 그때의 과제에서 나온 말이다. 결론을 옮기지 말고 이유를 읽어, 이 과제에서도 그 이유가 서는지 다시 판단한다.
 ${cases.map((c) => `- [${c.verdict}] ${c.what} — ${c.why}`).join('\n')}` : ''}`;
 }
 

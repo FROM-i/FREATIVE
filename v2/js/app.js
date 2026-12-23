@@ -35,7 +35,7 @@ const clip = (s, n) => (String(s || '').length > n ? `${String(s).slice(0, n)}�
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TYPE = { cause: '원인', condition: '조건', reinforce: '강화', tension: '충돌' };
 const STANCE = { keep: '지킬 관성', change: '바꿀 해석', limit: '넘지 않을 경계', open: '비어 있는 자리' };
-const STAGE = { weave: '전체 판단 종합 · 통합안 작성 중', strategy: '전략 한 장 작성 중', courseScope: '과제 영역 도출 중', courseLens: '노드별 분석 포인트 도출 중', courseRel: '분석 포인트 간 뒷받침 · 상충 관계 검토 중', cohere: '전체 포인트 종합 검증 중', courseBase: '기본 방향 도출 중', course: '방향안 문안 작성 중', courseJudge: '방향안 검증 중', layers: '영역별 전략 · 전술 구체화 중', plan: '기획 프레임 정리 중', creative: '디자인 프레임 정리 중', baseline: '기본안 도출 중', reframe: '문제 재정의 중', cross: '상충안 결합 검토 중', screen: '기본안과 대조 중', duel: '점수 없이 1:1 비교 평가 중', forge: '채택안 반론 검증 · 보완 중', verdict: '더프롬 판정 중', route: '사조 선정 중', link: '연결 판단 중', propagate: '판단 그룹화 중', direct: '디렉션 정리 중' };
+const STAGE = { weave: '전체 판단 종합 · 통합안 작성 중', strategy: '전략 한 장 작성 중', courseScope: '과제 영역 도출 중', courseLens: '노드별 분석 포인트 도출 중', courseRel: '분석 포인트 간 뒷받침 · 상충 관계 검토 중', courseContext: '전체를 읽고 맥락 정하는 중', cohere: '전체 포인트 종합 검증 중', courseBase: '기본 방향 도출 중', course: '방향안 문안 작성 중', courseJudge: '방향안 검증 중', layers: '영역별 전략 · 전술 구체화 중', plan: '기획 프레임 정리 중', creative: '디자인 프레임 정리 중', baseline: '기본안 도출 중', reframe: '문제 재정의 중', cross: '상충안 결합 검토 중', screen: '기본안과 대조 중', duel: '점수 없이 1:1 비교 평가 중', forge: '채택안 반론 검증 · 보완 중', verdict: '더프롬 판정 중', route: '사조 선정 중', link: '연결 판단 중', propagate: '판단 그룹화 중', direct: '디렉션 정리 중' };
 
 /** DOM 만들기 — 글자는 언제나 텍스트 노드로 들어간다 */
 function h(tag, attrs, ...kids) {
@@ -56,7 +56,7 @@ const TIPS = {
   충돌: '두 판단이 같은 자리에서 서로 반대를 요구하는 관계다. 한쪽을 따르면 다른 쪽을 지킬 수 없다. 브레인은 충돌하는 두 안을 둘 다 살리는 안을 따로 만들어 후보에 넣는다.',
   차별화: '다르기만 한 것은 차별화가 아니다. 타겟에게 의미가 있고 경쟁이 대신할 수 없어야 한다. 4단계로 본다.',
   실효성: '성공 기준과 목적을 실제로 충족하는 정도다. 성공 기준을 충족하지 못하면 "목적 미달"이다. 3단계로 본다.',
-  기조: '반론 검증 전에 정한, 끝까지 유지할 방향이다. 무엇에 거는지와 그 대신 포기한 것을 적는다. 고칠 때 이 방향은 바꾸지 않는다.',
+  기조: '반론 검증 전에 정한다. 끝까지 지키는 것은 이 안이 이루려는 것이다. 거는 것과 장치는 그것에 더 가까워질 때만 바꾼다.',
   강점: '이 안의 근거 판단을 도출한 노드, 해소한 충돌, 우세 판정을 받은 비교, 반론 검증 후 보완한 부분이다.',
   약점: '이 안이 반영하지 않은 판단(충돌), 열세 판정과 그 사유, 보완하지 못한 반론, 미달 점검 항목, 판단을 보류한 것이다.',
 };
@@ -101,7 +101,7 @@ function insightLinks(n, run) {
   const attacks = n.attacks || [];
   const fx = fixMap(n);
   const fixed = attacks.filter((x) => fx.has(x));
-  const answered = new Set([...(n.costs || []), ...(n.refused || [])].map((r) => r.hit));
+  const answered = new Set([...(n.costs || []), ...(n.evolved || []), ...(n.refused || [])].map((r) => r.hit));
   const open = attacks.filter((x) => !fx.has(x) && !answered.has(x.hit)).slice(0, Math.max(0, attacks.length - fx.size - answered.size));
   const v = n.from;
   // 대결 기록 — 이 안이 진 대결의 상대와 이유는 약점이고, 이긴 대결은 강점이다
@@ -414,6 +414,8 @@ function courseBoard(run, st) {
         d.keeps ? h('p', { class: 'kv' }, h('b', null, '강화 요소'), d.keeps) : null,
         d.drops.length ? h('p', { class: 'kv' }, h('b', null, '제외 범위'), d.drops.join(' · ')) : null,
         h('div', { class: 'evs' }, d.facts.map(fchip), h('span', { class: 'cnt' }, `${v6 ? '근거' : '판단'} ${d.signals.length}`))),
+      st.context ? h('section', null, h('p', { class: 'kv' }, h('b', null, '맥락'), st.context.thread), h('p', { class: 'kv' }, h('b', null, '인사이트'), st.context.insight), st.context.premise ? h('p', { class: 'kv' }, h('b', null, '다시 묻는 전제'), st.context.premise) : null, ...st.context.revive.map((x) => h('p', { class: 'kv' }, h('b', null, `다시 살린 분석 포인트 ${x.id}`), x.why))) : null,
+      ...(st.stand || []).map((x) => h('p', { class: 'kv' }, h('b', null, '받지 않은 검토 의견'), `${x.point} — ${x.why}`)),
       st.check.ok ? null : h('div', { class: 'banner warn' }, h('strong', null, '확인 필요 — '), st.check.problems.join(' / ')),
       st.rivals?.length ? h('section', { class: 'rivals' }, h('h2', null, v6 ? `방향안 ${st.rivals.length}개와 기본 방향` : `경쟁 방향안 ${st.rivals.length}개와 기본 방향`, h('small', null, v6 ? '검증 결과 순 · 누르면 해당 안의 근거 노드가 표시된다' : '판정 순서 · 누르면 그 후보의 근거가 켜진다')),
         h('ul', null, st.judge.order.map(rival)),
@@ -1129,7 +1131,7 @@ function insightTab() {
           h('p', { class: 'concept' }, n.concept),
           n.spans?.length ? fold(`spans-${n.id}`, '원리가 받는 판단', `노드 ${n.check.lenses.length}개 · 판단 ${n.check.used.length}건${n.pulled?.length ? ` · 보완 시 추가 반영 ${n.pulled.length}건` : ''}`,
             h('ul', { class: 'list' }, n.spans.map((sp) => h('li', null, h('strong', null, [...new Set(sp.signals.map((id) => sig.get(id)).filter(Boolean).map((x) => lensName(x.lens)))].join(' · ')), sp.line ? ` — ${sp.line}` : '')))) : null,
-          n.stance?.bet ? h('div', { class: 'push stance' }, h('b', null, tip('기조')), n.stance.bet, n.stance.givesUp ? h('small', null, `포기한 것: ${n.stance.givesUp}`) : null, n.reverted ? h('small', null, n.rematch) : n.kept ? h('small', null, `보완 후 기조: ${n.kept}`) : null) : null,
+          n.stance?.bet ? h('div', { class: 'push stance' }, h('b', null, tip('기조')), n.stance.aim ? h('p', null, `이루려는 것: ${n.stance.aim}`) : null, n.stance.bet, ...(n.evolved || []).map((x) => h('small', null, `바꾼 것: ${x.note}`)), n.stance.givesUp ? h('small', null, `포기한 것: ${n.stance.givesUp}`) : null, n.reverted ? h('small', null, n.rematch) : n.kept ? h('small', null, `보완 후 기조: ${n.kept}`) : null) : null,
           v ? h('div', { class: 'meters' },
             meter('차별화', DIFFERENTIATION.levels, v.differentiation.level),
             meter('실효성', EFFECTIVENESS.levels, v.effectiveness.level, v.effectiveness.confidence),

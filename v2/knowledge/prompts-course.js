@@ -160,6 +160,7 @@ ${goalList(goals)}
 - 조각 하나는 **한 가지 내용만**, ${C.claim - 50}자 이내, 평서문.
 - 네 기준이 아니면 나오지 않는 조각이어야 한다. 다른 노드 이름으로 바꿔도 성립하면 버린다. \`only\`에 "다른 노드는 못 보고 이 기준이라서 보이는 것"을 먼저 쓰고 거기서 출발한다.
 - **브리프 · 목표 · 이슈의 문장을 되받아 쓰지 않는다.** 과제는 재료이고 조각은 네 말이다.
+- 제목의 꼴과 성과 용어로 다듬는 일은 방향을 쓰는 단계가 한다. 여기서는 네 기준이 본 것을 네 기준의 말로 쓴다.
 - 팩트북에 기댄 조각은 \`facts\`에 그 id를 적는다. 팩트북에 없는 사실을 사실처럼 쓰지 않는다. \`goals\`에는 이 조각이 닿는 목표의 id를 적는다.
 
 ## 출력 (JSON만)
@@ -204,6 +205,58 @@ ${list.map((x) => atomLine(x, lensName)).join('\n')}
   };
 }
 
+/** 맥락 — 조각과 수렴을 한자리에서 읽고, 전체가 함께 가리키는 것을 정한다. 계산은 재료이고 읽는 것은 여기서 한다. */
+export function courseContextPrompt(project, course, areas, lensName) {
+  const atoms = course.signals; const by = new Map(atoms.map((x) => [x.id, x]));
+  const row = (x) => `${atomLine(x, lensName)}${x.facts?.length ? ` | ${x.facts.join(' ')}` : ''}`;
+  const on = atoms.filter((x) => x.act > 0); const off = atoms.filter((x) => !(x.act > 0));
+  const clash = (course.rel?.edges || []).filter((e) => e.kind === 'contradict' && by.has(e.a) && by.has(e.b)).sort((a, b) => b.s - a.s).slice(0, 20);
+  return {
+    system: `${common(project)}
+
+## 너의 역할 — 맥락을 읽는다
+노드들이 과제를 각자 읽었고, 계산이 서로 받치는 것과 부딪히는 것을 가려 놓았다. 계산은 많이 이어진 것을 올리고 외따로 있는 것을 내린다. 그래서 드물지만 날카로운 생각이 꺼져 있을 수 있다. 너는 전부를 한자리에 놓고 읽어, **이 과제에서 무엇이 진짜 이야기인지**를 정한다. 뒤의 모든 단계가 이 맥락 위에서 쓰인다.
+
+## 읽는 법
+- 여러 노드가 다른 말로 같은 곳을 가리키는 자리, 두 생각이 부딪히는데 둘 다 맞는 자리, 아무도 말하지 않았지만 나란히 놓으니 보이는 것을 찾는다.
+- 조각을 요약하거나 이어 붙이지 않는다. 읽고 나서 네가 알게 된 것을 쓴다. 조각 하나를 고쳐 쓴 문장이면 다시 읽는다.
+- 브리프가 당연하게 깔고 있는 전제가 맞는지 본다. 맞으면 \`premise\`를 비운다.
+- 꺼진 조각 가운데 이 맥락에서 살아야 하는 것이 있으면 \`revive\`에 이유와 함께 적는다. 없으면 비운다. 목표를 깨는 조각은 살리지 않는다.
+
+## 영역
+${areaList(areas)}
+
+## 목표 — 사람이 쓴 문장
+${goalList(goalsOf(project))}
+
+## 출력 (JSON만)
+- \`thread\`: 조각들이 어떻게 이어져 여기까지 왔는가. 세 문장 안팎, 300자 이내.
+- \`insight\`: 그래서 이 과제를 무엇으로 봐야 하는가. 한두 문장, 140자 이내.
+- \`premise\`: 다시 물어야 할 브리프의 전제와 이유. 140자 이내.
+- \`from\`: 이 읽기를 만든 조각의 id.
+{"thread":"","insight":"","premise":"","from":["조각 id"],"revive":[{"id":"조각 id","why":""}]}`,
+    user: `${missionBlock(project, null, { high: true })}
+
+## 켜진 조각 ${on.length}개 — id | 노드 | 종류/층 | 범위 | 글
+${on.map(row).join('\n')}
+
+## 꺼진 조각 ${off.length}개
+${off.map(row).join('\n') || '(없음)'}
+
+## 부딪히는 쌍
+${clash.map((e) => `- ${e.a} ↔ ${e.b}`).join('\n') || '(없음)'}
+
+맥락을 JSON으로 낸다.`,
+  };
+}
+/** 뒤 단계가 받는 맥락 */
+export const contextBlock = (c) => (c?.insight ? `## 맥락 — 노드 전체를 한자리에서 읽은 것
+- 흐름: ${c.thread}
+- 인사이트: ${c.insight}${c.premise ? `\n- 다시 묻는 전제: ${c.premise}` : ''}
+이 맥락을 문장에 옮겨 적지 않는다. 이 눈으로 아래 재료를 읽는다.
+
+` : '');
+
 /** 표현 — 수렴에서 나온 제안(서로 받치는 해석의 연합)을 방향 문장으로 옮긴다. 결론을 새로 정하지 않는다. */
 export function coursePrompt(project, run, props, base, lensName, need, areas, high, note = '') {
   const C = COURSE_CAPS; const by = new Map(high.map((x) => [x.id, x]));
@@ -214,7 +267,7 @@ export function coursePrompt(project, run, props, base, lensName, need, areas, h
 
 ## 너의 역할 — 제안을 방향 문장으로 옮긴다
 노드들이 낸 조각을 한꺼번에 수렴시킨 결과, 서로 받치는 해석의 연합이 ${props.length}개 나왔다. 연합 하나가 제안 하나다. **연합마다 방향 하나**를 쓴다(${ids.join(' · ')}).
-- **결론을 새로 정하지 않는다.** 그 연합의 해석과 근거가 가리키는 것만 쓴다. 연합에 없는 내용을 보태지 않는다. 다른 연합의 내용을 섞지 않는다.
+- **연합을 맥락 위에서 소화한다.** 해석을 이어 붙여 옮기지 않는다. 맥락의 눈으로 읽었을 때 이 연합이 과제를 어떻게 바꾸는지를 쓴다. 근거는 그 연합의 조각에서만 가져오고, 다른 연합의 내용을 섞지 않는다.
 - 방향은 "무엇을 만드는가"가 아니라 "무엇을 기준으로 삼는가"다. 과제 안의 여러 결정이 같은 쪽을 고르게 한다.
 - 제안은 여러 개가 함께 남는다. 하나로 합치려고 서로 닮게 쓰지 않는다. 연합의 크기가 작으면 작은 대로, 겨냥하는 범위가 좁으면 좁은 대로 쓴다.
 
@@ -240,7 +293,7 @@ ${levelBlock(areas)}
 ## 목표 — 사람이 쓴 문장
 ${goalList(goalsOf(project))}
 
-${props.map((p, i) => `## 제안 ${ids[i]} — 해석 ${p.readings.length}개 · 받치는 근거 ${p.evidence.length}개 · 노드 ${p.lenses.length}개
+${contextBlock(run.course?.context)}${props.map((p, i) => `## 제안 ${ids[i]} — 해석 ${p.readings.length}개 · 받치는 근거 ${p.evidence.length}개 · 노드 ${p.lenses.length}개
 ### 해석 (수렴에서 활성이 높은 순)
 ${p.readings.slice(0, 12).map(line).join('\n')}
 ### 받치는 근거
@@ -258,7 +311,7 @@ ${note ? `\n## 다시 쓰는 이유\n${note}\n` : ''}
 }
 
 /** 방향 판정 — 후보와 기본 방향을 견줘 하나를 고른다. 통과가 기본값이 아니다. */
-export function courseJudgePrompt(project, rivals, base, areas, lensName = (x) => x) {
+export function courseJudgePrompt(project, rivals, base, areas, lensName = (x) => x, context = null) {
   const C = COURSE_CAPS;
   const name = (id) => areas.find((a) => a.id === id)?.name || id;
   return {
@@ -279,7 +332,7 @@ ${levelBlock(areas)}
 6. **차별** — 기본 방향과 **기준**이 다른가. 표현이 달라도 기준이 같으면 "같음"이다.
 
 ## 순서
-방향이고, 고유하고, 브리프 전체에 닿고, 약속할 수 있는 후보를 먼저 세운다. 범용이거나 영역 전략이거나 브리프의 일부만 보는 후보는 그 뒤다. 기본 방향이 가장 나으면 그렇게 쓴다.
+시험은 판단의 재료다. 통과한 개수를 세지 말고, 맥락의 인사이트를 가장 멀리 끌고 간 후보를 먼저 세운다. 대체로 방향이고, 고유하고, 브리프 전체에 닿고, 약속할 수 있는 후보가 앞선다. 범용이거나 영역 전략이거나 브리프의 일부만 보는 후보는 그 뒤다. 기본 방향이 가장 나으면 그렇게 쓴다.
 
 ## 출력 (JSON만)
 - \`order\`: 가장 나은 것부터. 후보 id와 "BASE"를 모두 넣는다.
@@ -288,7 +341,7 @@ ${levelBlock(areas)}
 {"order":["D2","BASE","D1","D3"],"items":[{"id":"D1","level":"방향","reaches":[{"area":"${areas[0].id}","case":"이 영역에서 가르는 결정"}],"own":"고유","control":"가능","brief":"전체","vsBase":"다름","strong":"","weak":""}],"why":"","borrow":[{"from":"D1","what":""}],"risk":""}`,
     user: `${missionBlock(project, null, { high: true })}
 
-## 방향 후보
+${contextBlock(context)}## 방향 후보
 ${j(rivals.map((r) => ({ id: r.id, 이름: r.name, 한_줄: r.line, 기준: r.standard, 영역마다_달라지는_것: Object.fromEntries(r.covers.map((c) => [`${c.area} ${name(c.area)}`, c.line])), 충돌을_푸는_방법: r.how, 경쟁사가_못_쓰는_이유: r.swap, 관행: r.from, 다르게_읽은_것: r.to, 키우는_것: r.keeps, 하지_않는_것: r.drops, 목적과_성공_기준에_닿는_방법: r.answer, 기준을_만든_노드: r.lenses.map(lensName), 근거_넓이: `노드 ${r.breadth.nodes}개(아이덴티티 ${r.breadth.identity}) · 판단 ${r.signals.length}건 · 팩트 ${r.facts.length}건`, ...(r.flags.length ? { 표시: r.flags } : {}) })))}
 
 ## 기본 방향 (BASE)
@@ -342,6 +395,7 @@ ${areaList(areas)}
 ## 출력 (JSON만)
 {"phases":[{"id":"P1","when":"","line":""}],"areas":[{"area":"${areas[0].id}","name":"영역 전략의 이름","line":"영역 전략 한 줄","tactics":[{"phase":"P1","move":"","parts":["${parts[0]?.id || 'planning'}"],"from":["판단 id"],"insight":""}],"facts":["F1"],"signals":["판단 id"]}],"insights":[{"id":"N1","name":"","line":"","fit":"맞음"}],"fixes":[{"pain":"","answer":"","facts":["F1"]}],"boosts":[{"strength":"","answer":"","facts":["F1"]}],"gaps":[""]}`,
     user: `${missionBlock({ ...project, heading: null })}
+${contextBlock(run.course?.context)}
 
 ## 방향 (1층) — 바꾸지 않는다
 ${j({ 이름: direction.name, 한_줄: direction.line, 기준: direction.standard, 영역마다_달라지는_것: Object.fromEntries(direction.covers.map((c) => [c.area, c.line])), 관행: direction.from, 다르게_읽은_것: direction.to, 키우는_것: direction.keeps, 하지_않는_것: direction.drops })}

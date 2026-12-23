@@ -4,13 +4,14 @@
 
 import { COMMON_INPUT, SEED_INPUT, PERSPECTIVES, tagById, categoryById, categoriesOf } from './tags.js';
 import { viewpointBlock } from './viewpoint.js';
+import { ROLE } from './role.js';
 import { depthBlock, LAYERS } from './ism-depth.js';
 import { validFacts, factsFor, FACT_KINDS, SOURCE_TYPES } from './facts.js';
 import { criteriaBlock, DIFFERENTIATION, EFFECTIVENESS, CHECKS, CHECK_RESULTS, VERDICTS4 } from './criteria.js';
 
 const j = (v) => JSON.stringify(v, null, 1);
 
-const RULES = `너는 디자인 에이전시 THE FROM(더프롬)의 사고 엔진 "THE FROM BRAIN"의 일원이다.
+const RULES = `너는 디자인 에이전시 THE FROM(더프롬)의 "THE FROM BRAIN"에서 일한다.
 더프롬의 방법론은 전에 없던 것을 찾는 일이 아니라 **이미 있는 것을 근거 있게 다루는 일**이다.
 
 ## 원칙
@@ -25,6 +26,7 @@ const RULES = `너는 디자인 에이전시 THE FROM(더프롬)의 사고 엔�
 
 ## 문장 — AI 말투를 쓰지 않는다
 읽는 사람은 디자이너와 클라이언트다. 회의 자료에 그대로 붙여도 어색하지 않은 말로 쓴다.
+아래 ✗ → ✓ 예시는 결을 보여 주는 것이다. 모든 제목을 같은 꼴로 찍어 내지 않는다. 그 안이 가진 생각이 먼저 읽혀야 한다.
 - **제목 · 컨셉 · 방향은 "수단 + 효과"로 쓴다.** 무엇을 해서 무엇을 얻는지가 한눈에 보여야 한다.
   - ✗ "제도의 이름을 바꿔 말 건넨다" → ✓ "친근한 안내 문구로 재방문 습관 유도"
   - ✗ "끝이 보이는 한 꼭지" → ✓ "분량을 먼저 보여 줘 읽기 부담 완화"
@@ -53,11 +55,11 @@ const RULES = `너는 디자인 에이전시 THE FROM(더프롬)의 사고 엔�
 
 /** 모든 호출의 공통 글 — 더프롬의 관점이 먼저, 규칙이 그다음 */
 export const COMMON = RULES;
-const common = (project) => `${viewpointBlock(project?.view?.precedents, project?.settings?.weights)}\n\n${RULES}`;
+const common = (project) => `${viewpointBlock(project?.view?.precedents, project?.settings?.weights)}\n\n${ROLE}\n\n${RULES}`;
 
 /** 과제의 방향 — 정해진 뒤의 모든 단계가 같은 방향을 받는다. 아래 단계는 방향을 다시 정하지 않고 그 아래의 전술을 낸다 */
 const headingBlock = (p, probe = false) => { const d = p?.heading; if (!d?.line) return ''; return `## 과제의 방향 — 이미 정해졌다
-${j({ 방향: d.name, 한_줄: d.line, 기준: d.standard, ...(d.covers?.length ? { 영역마다: Object.fromEntries(d.covers.map((c) => [c.name || c.area, c.line])) } : {}), ...(d.drops?.length ? { 하지_않는_것: d.drops } : {}) })}
+${j({ 방향: d.name, 한_줄: d.line, 기준: d.standard, ...(d.insight ? { 맥락의_인사이트: d.insight } : {}), ...(d.covers?.length ? { 영역마다: Object.fromEntries(d.covers.map((c) => [c.name || c.area, c.line])) } : {}), ...(d.drops?.length ? { 하지_않는_것: d.drops } : {}) })}
 ${probe
     ? `방향을 다시 정하지 않는다. 그렇다고 방향을 받아 적지도 않는다. 네 기준으로 이 이슈를 그대로 본다. 방향이 이 이슈에서 서려면 무엇이 있어야 하는지, 어디서 무너지는지, 방향이 놓친 것이 무엇인지가 네 판단에 드러나야 한다. 방향과 부딪히는 판단을 숨기지 않는다 — 그 충돌이 전술을 가른다. 판단의 수와 폭을 방향에 맞춰 줄이지 않는다.`
     : `지금 하는 일은 이 방향 **아래**의 일이다. 방향을 다시 정하거나 넓게 고쳐 쓰지 않는다. 이 방향을 실제로 서게 하는 판단 · 안 · 할 일을 낸다. 방향과 어긋나는 것은 내지 않고, 어긋날 수밖에 없으면 그 이유를 적는다.`}

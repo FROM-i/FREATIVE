@@ -72,7 +72,7 @@ function weave({ run, spine, need }) {
 }
 const attack = () => ({ attacks: [{ from: '제약', hit: '[목업] 약점은 실제 모델이 찾는다.', severity: 2 }], keep: '[목업] 지켜야 할 대담한 부분' });
 const revise = ({ cand, attack }) => ({ title: cand.title, concept: cand.concept, visual: cand.visual, gain: cand.gain, keep: '[목업]', change: '[목업]', verdict: '[목업]', responses: (attack?.attacks || [{ hit: '[목업] 받은 공격' }]).map((a, i) => ({ hit: a.hit, how: ['고침', '대가', '받지 않음'][i % 3], note: ['[목업] 기조 안에서 고친 것', '[목업] 기조를 택해 감수하는 것', '[목업] 받으면 다른 안이 된다'][i % 3] })), open: [] });
-const stance = ({ candidates }) => ({ stances: candidates.map((c) => ({ id: c.id, bet: `[목업] ${c.title}에 건다`, device: '[목업] 핵심 장치', gives_up: '[목업] 포기한 것' })) });
+const stance = ({ candidates }) => ({ stances: candidates.map((c) => ({ id: c.id, aim: '[목업] 이 안이 끝내 이루려는 것', bet: `[목업] ${c.title}에 건다`, device: '[목업] 핵심 장치', gives_up: '[목업] 포기한 것' })) });
 const hold = ({ items }) => ({ checks: items.map((x) => ({ id: x.id, kept: '지킴', why: '[목업] 기조가 그대로다' })), groups: items.map((x) => ({ name: x.after.title, ids: [x.id], why: '' })) });
 
 function link({ project, signals }) {
@@ -205,6 +205,7 @@ const courseRel = ({ atoms, reverse }) => {
   });
   return { edges: reverse ? edges.filter((_, i) => i % 5) : edges, goalConflicts: [] };
 };
+const courseContext = ({ course }) => ({ thread: '[목업] 조각들이 이어진 흐름', insight: '[목업] 이 과제를 무엇으로 볼 것인가', premise: '', from: course.signals.slice(0, 3).map((x) => x.id), revive: [] });
 // 표현 — 제안(해석의 연합)마다 방향 하나. 그 연합의 조각만 근거로 적는다
 function course({ areas, high, props }) {
   const by = new Map(high.map((x) => [x.id, x]));
@@ -244,7 +245,7 @@ const intake = ({ reads }) => { const all = reads.flatMap((r) => r.items);
     areas: [{ name: '[목업] 영역 1', note: '[목업]', objects: ['대상가', '대상나'] }, { name: '[목업] 영역 2', note: '[목업]', objects: ['대상다'] }],
     issues: [{ title: '[목업] 근본 이슈', detail: '[목업]', root: true, test: '[목업] 판정 질문', from: all.slice(0, 1).map((x) => x.id) }, { title: '[목업] 이슈 둘', detail: '[목업]', root: false, from: all.slice(1, 2).map((x) => x.id) }],
     facts: all.slice(0, 6).map((x) => ({ kind: 'notice', text: x.text, from: x.id })), gaps: ['[목업] 확인할 것'] }; };
-const HANDLERS = { intakeRead, intake, courseScope, courseObjects, courseLens, courseRel, courseBase, course, courseJudge, layers, weave, plan, pull, creative, baseline, verdict, direct, reframe, cross, screen, duel, distinct, stance, hold, attack, revise, issues: ({ project }) => issues(project), route, activate, link, integrate };
+const HANDLERS = { intakeRead, intake, courseScope, courseObjects, courseLens, courseRel, courseContext, courseBase, course, courseJudge, layers, weave, plan, pull, creative, baseline, verdict, direct, reframe, cross, screen, duel, distinct, stance, hold, attack, revise, issues: ({ project }) => issues(project), route, activate, link, integrate };
 
 export function createMock({ delay = 0 } = {}) {
   return {

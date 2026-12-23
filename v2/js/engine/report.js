@@ -23,6 +23,7 @@ export function reportMarkdown(project) {
       const d = st.direction; const v3 = st.v >= 3; const area = (id) => (st.areas || []).find((a) => a.id === id)?.name || id;
       L.push('## 전략 한 장', '', '### 1. 방향', '', `**${d.name}** — ${d.line}`, '', `기준: ${d.standard}`, '');
       if (d.lenses?.length) L.push(`근거 노드: ${d.lenses.map(lensName).join(' · ')}`, d.spine ? `푼 충돌: ${lensName(d.spine.a)} ↔ ${lensName(d.spine.b)}${d.how ? ` — ${d.how}` : ''}` : d.proposal && d.how ? `도출 논리: ${d.how}` : '', d.swap ? `차별성 근거: ${d.swap}` : '', '');
+      if (st.context) L.push(`맥락: ${st.context.thread}`, '', `인사이트: ${st.context.insight}`, '', ...(st.context.premise ? [`다시 묻는 전제: ${st.context.premise}`, ''] : []));
       if (d.covers?.length) L.push(...d.covers.map((c) => `- ${area(c.area)}: ${c.line}`), '');
       L.push(d.from || d.to ? `지금 ${d.from} → 바뀌는 것 ${d.to}` : '', d.keeps ? `강화 요소: ${d.keeps}` : '', d.drops.length ? `제외 범위: ${d.drops.join(' / ')}` : '', '');
       if (st.rivals?.length) {
@@ -31,6 +32,7 @@ export function reportMarkdown(project) {
         if (st.judge.why) L.push('', `선정 사유: ${st.judge.why}`);
         L.push('');
       }
+      if (st.stand?.length) L.push('받지 않은 검토 의견:', '', ...st.stand.map((x) => `- ${x.point} — ${x.why}`), '');
       if (!st.check.ok) L.push(`> 확인 필요: ${st.check.problems.join(' / ')}`, '');
       const hi = run.course;
       if (hi?.signals?.length && st.v >= 6) { const n = st.net || {}; const reads = hi.signals.filter((x) => x.type === '해석').sort((a, b) => b.act - a.act);
@@ -105,7 +107,7 @@ export function reportMarkdown(project) {
     if (!c.ok) L.push(`> 검증 미통과: ${c.problems.join(' / ')}`, '');
     L.push(`- 컨셉 방향: ${n.concept}`, `- 보이는 표현: ${n.visual}`, `- 지킬 관성: ${n.keep}`, `- 바꿀 해석: ${n.change}`);
     L.push(`- 근본 이슈에 적용하면: ${n.substitute.who} — ${n.substitute.changes}`, `- 판정 질문의 답: ${n.verdict}`, `- 문(N7): ${n.gate}`);
-    if (n.stance?.bet) L.push(`- 기조: ${n.stance.bet}${n.stance.givesUp ? ` (포기한 것: ${n.stance.givesUp})` : ''}${n.kept ? ` — 고친 뒤 ${n.kept}` : ''}`, ...(n.costs || []).map((x) => `  - 감수한 대가: ${x.note}`), ...(n.refused || []).map((x) => `  - 수용하지 않은 반론: ${x.hit} — ${x.note}`));
+    if (n.stance?.bet) L.push(...(n.stance.aim ? [`- 이루려는 것: ${n.stance.aim}`] : []), `- 기조: ${n.stance.bet}${n.stance.givesUp ? ` (포기한 것: ${n.stance.givesUp})` : ''}${n.kept ? ` — 고친 뒤 ${n.kept}` : ''}`, ...(n.costs || []).map((x) => `  - 감수한 대가: ${x.note}`), ...(n.evolved || []).map((x) => `  - 바꾼 것: ${x.note}`), ...(n.refused || []).map((x) => `  - 수용하지 않은 반론: ${x.hit} — ${x.note}`));
     if (n.from) { const v = n.from; const ans = (o) => Object.entries(o).filter(([k, x]) => !['level', 'confidence'].includes(k) && x).map(([, x]) => x).join(' '); L.push(`- 더프롬 판정: ${v.verdict}${v.push ? ` — 더 밀 곳: ${v.push}` : ''}`, `- 차별화: ${v.differentiation.level || '판단 보류'} — ${ans(v.differentiation)}`, `- 실효성: ${v.effectiveness.level || '판단 보류'} (${v.effectiveness.confidence}) — ${ans(v.effectiveness)}`, `- 확인 항목: ${v.checks.map((c) => `${c.item} ${c.result}`).join(' · ')}`, ...(v.held.length ? [`- 판단을 미룬 것: ${v.held.join(' / ')}`] : [])); }
     if (n.attacks?.length) L.push(`- 제기된 반론 ${n.attacks.length}건: ${n.attacks.map((x) => `[${x.from}] ${x.hit}`).join(' / ')}`, ...(n.fixed?.length ? [`- 보완 내용: ${n.fixed.map((f) => f.fix).join(' / ')}`] : []));
     if (n.facts?.length) L.push(`- 근거 팩트: ${n.facts.join(', ')}`);
