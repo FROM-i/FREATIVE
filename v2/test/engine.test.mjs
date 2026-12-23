@@ -1248,3 +1248,21 @@ test('역할과 맥락 — 말의 무게를 가려 읽고, 맥락이 뒤 단계�
   const J = (l1, o1) => shapeJudge({ order: ['D1', 'D2', 'BASE'], items: [{ id: 'D1', level: l1, own: o1 }, { id: 'D2', level: '방향', own: '고유' }] }, [{ id: 'D1' }, { id: 'D2' }]).winner;
   assert.equal(J('방향', '고유'), 'D1'); assert.equal(J('방향', '범용'), 'D2'); assert.equal(J('영역 전략', '고유'), 'D2');
 });
+
+test('기조의 진화 — 지키는 것은 이루려는 것이고, 거는 것과 장치는 더 가까워질 때만 바뀐다. 바꾸지 않은 것도 흠이 아니다', async () => {
+  const { revisePrompt, holdPrompt, attackPrompt } = await import('../knowledge/prompts-arena.js');
+  const st = { aim: '혼자 온 사람도 머물 이유가 생긴다', bet: '같은 틀에 건다', device: '네 칸 틀', givesUp: '화려함' };
+  const rp = revisePrompt(sample(), { id: 'K1' }, { attacks: [], keep: '' }, null, [], st);
+  assert.ok(rp.user.includes(st.aim) && attackPrompt(sample(), { id: 'K1' }, null, st).user.includes(st.aim));
+  for (const re of [/"진화"/, /바꾸는 것 자체는 성과가 아니다/, /그 이유밖에 없으면 "대가"로 둔다/]) assert.match(rp.system, re);
+  assert.match(holdPrompt(sample(), []).system, /바꾸지 않은 것은 흠이 아니다/);
+  const mock = createMock();
+  const p = sample(); p.settings.rematch = false;   // 기본 흐름 — 재대결 없이 기조 확인만 한다
+  const run = await think(p, { ...mock, json: async (a) => { const r = await mock.json(a);
+    if (a.task.kind === 'revise') r.json.responses = [{ hit: '장치가 막는다', how: '진화', note: '틀을 자리로 바꿨다' }];
+    if (a.task.kind === 'hold') r.json.checks = r.json.checks.map((x) => ({ ...x, kept: '진화', why: '더 가까워졌다' }));
+    return r; } });
+  const n = run.insights[0];
+  assert.ok(n.revised && !n.reverted && n.kept === '진화' && n.stance.aim, '진화한 안은 되돌리지 않는다');
+  assert.equal(n.evolved[0].note, '틀을 자리로 바꿨다');
+});

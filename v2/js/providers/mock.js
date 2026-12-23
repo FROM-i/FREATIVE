@@ -72,7 +72,7 @@ function weave({ run, spine, need }) {
 }
 const attack = () => ({ attacks: [{ from: '제약', hit: '[목업] 약점은 실제 모델이 찾는다.', severity: 2 }], keep: '[목업] 지켜야 할 대담한 부분' });
 const revise = ({ cand, attack }) => ({ title: cand.title, concept: cand.concept, visual: cand.visual, gain: cand.gain, keep: '[목업]', change: '[목업]', verdict: '[목업]', responses: (attack?.attacks || [{ hit: '[목업] 받은 공격' }]).map((a, i) => ({ hit: a.hit, how: ['고침', '대가', '받지 않음'][i % 3], note: ['[목업] 기조 안에서 고친 것', '[목업] 기조를 택해 감수하는 것', '[목업] 받으면 다른 안이 된다'][i % 3] })), open: [] });
-const stance = ({ candidates }) => ({ stances: candidates.map((c) => ({ id: c.id, bet: `[목업] ${c.title}에 건다`, device: '[목업] 핵심 장치', gives_up: '[목업] 포기한 것' })) });
+const stance = ({ candidates }) => ({ stances: candidates.map((c) => ({ id: c.id, aim: '[목업] 이 안이 끝내 이루려는 것', bet: `[목업] ${c.title}에 건다`, device: '[목업] 핵심 장치', gives_up: '[목업] 포기한 것' })) });
 const hold = ({ items }) => ({ checks: items.map((x) => ({ id: x.id, kept: '지킴', why: '[목업] 기조가 그대로다' })), groups: items.map((x) => ({ name: x.after.title, ids: [x.id], why: '' })) });
 
 function link({ project, signals }) {

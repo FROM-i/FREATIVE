@@ -56,7 +56,7 @@ const TIPS = {
   충돌: '두 판단이 같은 자리에서 서로 반대를 요구하는 관계다. 한쪽을 따르면 다른 쪽을 지킬 수 없다. 브레인은 충돌하는 두 안을 둘 다 살리는 안을 따로 만들어 후보에 넣는다.',
   차별화: '다르기만 한 것은 차별화가 아니다. 타겟에게 의미가 있고 경쟁이 대신할 수 없어야 한다. 4단계로 본다.',
   실효성: '성공 기준과 목적을 실제로 충족하는 정도다. 성공 기준을 충족하지 못하면 "목적 미달"이다. 3단계로 본다.',
-  기조: '반론 검증 전에 정한, 끝까지 유지할 방향이다. 무엇에 거는지와 그 대신 포기한 것을 적는다. 고칠 때 이 방향은 바꾸지 않는다.',
+  기조: '반론 검증 전에 정한다. 끝까지 지키는 것은 이 안이 이루려는 것이다. 거는 것과 장치는 그것에 더 가까워질 때만 바꾼다.',
   강점: '이 안의 근거 판단을 도출한 노드, 해소한 충돌, 우세 판정을 받은 비교, 반론 검증 후 보완한 부분이다.',
   약점: '이 안이 반영하지 않은 판단(충돌), 열세 판정과 그 사유, 보완하지 못한 반론, 미달 점검 항목, 판단을 보류한 것이다.',
 };
@@ -101,7 +101,7 @@ function insightLinks(n, run) {
   const attacks = n.attacks || [];
   const fx = fixMap(n);
   const fixed = attacks.filter((x) => fx.has(x));
-  const answered = new Set([...(n.costs || []), ...(n.refused || [])].map((r) => r.hit));
+  const answered = new Set([...(n.costs || []), ...(n.evolved || []), ...(n.refused || [])].map((r) => r.hit));
   const open = attacks.filter((x) => !fx.has(x) && !answered.has(x.hit)).slice(0, Math.max(0, attacks.length - fx.size - answered.size));
   const v = n.from;
   // 대결 기록 — 이 안이 진 대결의 상대와 이유는 약점이고, 이긴 대결은 강점이다
@@ -1131,7 +1131,7 @@ function insightTab() {
           h('p', { class: 'concept' }, n.concept),
           n.spans?.length ? fold(`spans-${n.id}`, '원리가 받는 판단', `노드 ${n.check.lenses.length}개 · 판단 ${n.check.used.length}건${n.pulled?.length ? ` · 보완 시 추가 반영 ${n.pulled.length}건` : ''}`,
             h('ul', { class: 'list' }, n.spans.map((sp) => h('li', null, h('strong', null, [...new Set(sp.signals.map((id) => sig.get(id)).filter(Boolean).map((x) => lensName(x.lens)))].join(' · ')), sp.line ? ` — ${sp.line}` : '')))) : null,
-          n.stance?.bet ? h('div', { class: 'push stance' }, h('b', null, tip('기조')), n.stance.bet, n.stance.givesUp ? h('small', null, `포기한 것: ${n.stance.givesUp}`) : null, n.reverted ? h('small', null, n.rematch) : n.kept ? h('small', null, `보완 후 기조: ${n.kept}`) : null) : null,
+          n.stance?.bet ? h('div', { class: 'push stance' }, h('b', null, tip('기조')), n.stance.aim ? h('p', null, `이루려는 것: ${n.stance.aim}`) : null, n.stance.bet, ...(n.evolved || []).map((x) => h('small', null, `바꾼 것: ${x.note}`)), n.stance.givesUp ? h('small', null, `포기한 것: ${n.stance.givesUp}`) : null, n.reverted ? h('small', null, n.rematch) : n.kept ? h('small', null, `보완 후 기조: ${n.kept}`) : null) : null,
           v ? h('div', { class: 'meters' },
             meter('차별화', DIFFERENTIATION.levels, v.differentiation.level),
             meter('실효성', EFFECTIVENESS.levels, v.effectiveness.level, v.effectiveness.confidence),
